@@ -1,0 +1,46 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Local secrets & signing overrides
+.env
+.env.*
+Config/Local.xcconfig
+*.xcconfig.local
+*.p12
+*.p8
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.pem
+*.key
+
+# Xcode & Swift
+.build/
+.build-*/
+.swiftpm/
+DerivedData/
+build/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+xcuserdata/
+*.xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.xcarchive
+*.dSYM.zip
+*.dSYM
+
+# Worktrees & tooling
+AGENTS.md
+.worktrees/
+worktrees/
+__pycache__/
+*.pyc

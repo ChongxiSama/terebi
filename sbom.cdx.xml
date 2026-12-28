@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bom xmlns="http://cyclonedx.org/schema/bom/1.6" version="1">
+  <metadata>
+    <component type="application" bom-ref="Terebi">
+      <name>Terebi</name>
+      <version>27.0.0</version>
+      <licenses>
+        <license><id>GPL-3.0-only</id></license>
+      </licenses>
+    </component>
+  </metadata>
+  <components>
+    <component type="file" bom-ref="NotoSansSC-Regular.otf">
+      <name>Terebi/Resources/Fonts/NotoSansSC-Regular.otf</name>
+      <version>2.004</version>
+      <hashes>
+        <hash alg="SHA-256">faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9</hash>
+      </hashes>
+      <licenses>
+        <license><id>OFL-1.1</id></license>
+      </licenses>
+      <copyright>© 2014-2021 Adobe (http://www.adobe.com/).</copyright>
+    </component>
+    <component type="file" bom-ref="NotoEmoji-Regular.ttf">
+      <name>Terebi/Resources/Fonts/NotoEmoji-Regular.ttf</name>
+      <version>3.006</version>
+      <hashes>
+        <hash alg="SHA-256">988621dc5c9a75eb6144f28faae30317a8e3421b68b28740747b3d739e2326b8</hash>
+      </hashes>
+      <licenses>
+        <license><id>OFL-1.1</id></license>
+      </licenses>
+      <copyright>Copyright 2013-2026 Google LLC</copyright>
+    </component>
+  </components>
+  <dependencies>
+    <dependency ref="Terebi">
+      <dependency ref="NotoSansSC-Regular.otf"/>
+      <dependency ref="NotoEmoji-Regular.ttf"/>
+    </dependency>
+    <dependency ref="NotoSansSC-Regular.otf"/>
+    <dependency ref="NotoEmoji-Regular.ttf"/>
+  </dependencies>
+</bom>

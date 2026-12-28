@@ -1,0 +1,142 @@
+name: Terebi
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "26.1"
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  Terebi:
+    type: application
+    platform: iOS
+    sources:
+      - path: Terebi
+        excludes:
+          - "**/.DS_Store"
+      - path: Shared
+    dependencies:
+      - target: TerebiShareiOS
+        destinationFilters: [iOS]
+        embed: true
+      - target: TerebiShareMac
+        destinationFilters: [macCatalyst]
+        embed: true
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    settings:
+      base:
+        PRODUCT_NAME: Terebi
+        MARKETING_VERSION: "27.0.0"
+        CURRENT_PROJECT_VERSION: "2026122601"
+        TARGETED_DEVICE_FAMILY: "1,2,6"
+        INFOPLIST_FILE: Support/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: Apple Development
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": "$(inherited) @executable_path/../Frameworks"
+        CODE_SIGN_ENTITLEMENTS: Support/Terebi.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Support/TerebiMac.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+  TerebiTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+        includes:
+          - RegressionTests.swift
+          - SessionTests.swift
+          - RequestLifecycleTests.swift
+          - PlaybackStateTests.swift
+          - CommentStateTests.swift
+          - LibraryStateTests.swift
+          - DownloadStateTests.swift
+          - SocialFeatureTests.swift
+    dependencies:
+      - target: Terebi
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.terebi.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Terebi.app/Terebi"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TARGETED_DEVICE_FAMILY: "1,2,6"
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        "TEST_HOST[sdk=macosx*]": "$(BUILT_PRODUCTS_DIR)/Terebi.app/Contents/MacOS/Terebi"
+  TerebiShareiOS:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.1"
+    sources:
+      - path: ShareExtension
+      - path: Shared
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    settings:
+      base:
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(inherited).share"
+        MARKETING_VERSION: "27.0.0"
+        CURRENT_PROJECT_VERSION: "2026122601"
+        INFOPLIST_FILE: Support/TerebiShareiOS-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: Apple Development
+        CODE_SIGN_ENTITLEMENTS: Support/Share.entitlements
+        SKIP_INSTALL: YES
+        SUPPORTS_MACCATALYST: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+  TerebiShareMac:
+    type: app-extension
+    platform: macOS
+    deploymentTarget: "26.1"
+    sources:
+      - path: ShareExtension
+      - path: Shared
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    settings:
+      base:
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(inherited).share.mac"
+        MARKETING_VERSION: "27.0.0"
+        CURRENT_PROJECT_VERSION: "2026122601"
+        INFOPLIST_FILE: Support/TerebiShareMac-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: Apple Development
+        CODE_SIGN_ENTITLEMENTS: Support/ShareMac.entitlements
+        SKIP_INSTALL: YES
+        SUPPORTS_MACCATALYST: NO
+        ENABLE_HARDENED_RUNTIME: YES
+schemes:
+  Terebi:
+    build:
+      targets:
+        Terebi: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - TerebiTests

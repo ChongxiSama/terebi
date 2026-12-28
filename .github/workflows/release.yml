@@ -1,0 +1,147 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: 是否创建 GitHub Release（仅在 tag 上生效）
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build unsigned iOS app
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild build \
+            -project Terebi.xcodeproj \
+            -scheme Terebi \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/Terebi.app"
+          test -x "$app/Terebi"
+          test -x "$app/PlugIns/TerebiShareiOS.appex/TerebiShareiOS"
+          cd "$RUNNER_TEMP"
+          rm -rf Payload Terebi-unsigned.ipa Terebi-unsigned.ipa.sha256
+          mkdir -p Payload
+          ditto "$app" Payload/Terebi.app
+          zip -qry Terebi-unsigned.ipa Payload
+          unzip -tq Terebi-unsigned.ipa
+          shasum -a 256 Terebi-unsigned.ipa > Terebi-unsigned.ipa.sha256
+          cat Terebi-unsigned.ipa.sha256
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Terebi-unsigned-ipa
+          path: |
+            ${{ runner.temp }}/Terebi-unsigned.ipa
+            ${{ runner.temp }}/Terebi-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  build-macos:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build unsigned Mac Catalyst app
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild build \
+            -project Terebi.xcodeproj \
+            -scheme Terebi \
+            -configuration Release \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedDataMac" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/DerivedDataMac/Build/Products/Release-maccatalyst/Terebi.app"
+          test -x "$app/Contents/MacOS/Terebi"
+          test -x "$app/Contents/PlugIns/TerebiShareMac.appex/Contents/MacOS/TerebiShareMac"
+          rm -rf "$RUNNER_TEMP/dmg-root" "$RUNNER_TEMP/Terebi-macOS.dmg" "$RUNNER_TEMP/Terebi-macOS.dmg.sha256"
+          mkdir -p "$RUNNER_TEMP/dmg-root"
+          ditto "$app" "$RUNNER_TEMP/dmg-root/Terebi.app"
+          codesign --force --deep --sign - "$RUNNER_TEMP/dmg-root/Terebi.app"
+          codesign --verify --deep --strict "$RUNNER_TEMP/dmg-root/Terebi.app"
+          ln -s /Applications "$RUNNER_TEMP/dmg-root/Applications"
+          hdiutil create -volname "Terebi" -srcfolder "$RUNNER_TEMP/dmg-root" -ov -format UDZO "$RUNNER_TEMP/Terebi-macOS.dmg"
+          cd "$RUNNER_TEMP"
+          shasum -a 256 Terebi-macOS.dmg > Terebi-macOS.dmg.sha256
+          cat Terebi-macOS.dmg.sha256
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Terebi-macOS-dmg
+          path: |
+            ${{ runner.temp }}/Terebi-macOS.dmg
+            ${{ runner.temp }}/Terebi-macOS.dmg.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [build-ios, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.create_release)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Terebi-*
+          path: ${{ runner.temp }}/release-assets
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          assets=(
+            "$RUNNER_TEMP/release-assets/Terebi-unsigned.ipa"
+            "$RUNNER_TEMP/release-assets/Terebi-unsigned.ipa.sha256"
+            "$RUNNER_TEMP/release-assets/Terebi-macOS.dmg"
+            "$RUNNER_TEMP/release-assets/Terebi-macOS.dmg.sha256"
+          )
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --clobber
+          else
+            gh release create "$tag" "${assets[@]}" \
+              --title "Terebi $tag" \
+              --generate-notes
+          fi
