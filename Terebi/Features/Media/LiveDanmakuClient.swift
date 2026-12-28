@@ -42,6 +42,7 @@ final class LiveDanmakuClient {
     deinit {
         connectionTask?.cancel()
         activeSocket?.cancel(with: .goingAway, reason: nil)
+        session.invalidateAndCancel()
     }
 
     func connect(roomId: Int64, uid: Int64) {

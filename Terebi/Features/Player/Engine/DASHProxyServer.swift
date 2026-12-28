@@ -258,6 +258,7 @@ final class DASHProxyServer: @unchecked Sendable {
     private func registerLiveProxyURL(
         _ remoteURL: URL,
         isPlaylist: Bool,
+        isPinned: Bool = false,
         defaultExtension: String = "ts",
         in session: LiveHLSSession
     ) -> String {
@@ -266,8 +267,14 @@ final class DASHProxyServer: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         if let existing = session.urlToProxyPath[absolute] {
-            if isPlaylist, let key = Self.extractLiveProxyKey(from: existing) {
-                session.playlistKeys.insert(key)
+            if let key = Self.extractLiveProxyKey(from: existing) {
+                if isPlaylist || isPinned {
+                    session.playlistKeys.insert(key)
+                    session.keyOrder.removeAll { $0 == key }
+                } else if !session.playlistKeys.contains(key), let idx = session.keyOrder.firstIndex(of: key) {
+                    session.keyOrder.remove(at: idx)
+                    session.keyOrder.append(key)
+                }
             }
             return existing
         }
@@ -276,7 +283,7 @@ final class DASHProxyServer: @unchecked Sendable {
         let path = "s_\(key).\(ext)"
         session.urlToProxyPath[absolute] = path
         session.keyToURL[key] = remoteURL
-        if isPlaylist {
+        if isPlaylist || isPinned {
             session.playlistKeys.insert(key)
         } else {
             session.keyOrder.append(key)
@@ -685,10 +692,12 @@ final class DASHProxyServer: @unchecked Sendable {
             return line
         }
         let targetIsPlaylist = isPlaylist || resolved.pathExtension.lowercased() == "m3u8"
+        let isPinned = line.hasPrefix("#EXT-X-MAP:") || line.hasPrefix("#EXT-X-KEY:")
         let defaultExt = line.hasPrefix("#EXT-X-MAP:") ? "mp4" : (line.hasPrefix("#EXT-X-KEY:") ? "key" : "ts")
         let rewritten = registerLiveProxyURL(
             resolved,
             isPlaylist: targetIsPlaylist,
+            isPinned: isPinned,
             defaultExtension: defaultExt,
             in: session
         )
@@ -783,7 +792,7 @@ final class DASHProxyServer: @unchecked Sendable {
         ]
 
         for segment in index.segments {
-            lines.append(String(format: "#EXTINF:%.6f,", segment.duration))
+            lines.append(String(format: "#EXTINF:%.6f,", locale: Locale(identifier: "en_US_POSIX"), segment.duration))
             lines.append("#EXT-X-BYTERANGE:\(segment.length)@\(segment.offset)")
             lines.append(uri)
         }
@@ -897,6 +906,7 @@ private final class MediaTransfer: NSObject, URLSessionDataDelegate, @unchecked 
     private let lock = NSLock()
     private var completion: CheckedContinuation<Bool, Never>?
     private var started = false
+    private var dataTask: URLSessionDataTask?
 
     init(
         connection: NWConnection,
@@ -912,13 +922,30 @@ private final class MediaTransfer: NSObject, URLSessionDataDelegate, @unchecked 
 
     func run(_ request: URLRequest, session: URLSession) async -> Bool {
         await withCheckedContinuation { continuation in
+            let task = session.dataTask(with: request)
             lock.lock()
             completion = continuation
+            dataTask = task
             lock.unlock()
-            let task = session.dataTask(with: request)
+            connection.stateUpdateHandler = { [weak self] state in
+                switch state {
+                case .cancelled, .failed:
+                    self?.cancelTask()
+                default:
+                    break
+                }
+            }
             task.delegate = self
             task.resume()
         }
+    }
+
+    private func cancelTask() {
+        lock.lock()
+        let task = dataTask
+        dataTask = nil
+        lock.unlock()
+        task?.cancel()
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
@@ -965,10 +992,16 @@ private final class MediaTransfer: NSObject, URLSessionDataDelegate, @unchecked 
         let didStart = started
         let cont = completion
         completion = nil
+        dataTask = nil
         lock.unlock()
+        connection.stateUpdateHandler = nil
         if didStart {
-            connection.send(content: nil, contentContext: .finalMessage, isComplete: true,
-                            completion: .contentProcessed { [connection] _ in connection.cancel() })
+            if error == nil {
+                connection.send(content: nil, contentContext: .finalMessage, isComplete: true,
+                                completion: .contentProcessed { [connection] _ in connection.cancel() })
+            } else {
+                connection.cancel()
+            }
         }
         cont?.resume(returning: didStart)
     }

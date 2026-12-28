@@ -1298,8 +1298,17 @@ private struct PlayerBottomBar: View {
     }
 
     private var landscapeActionsRow: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 12) {
+        ViewThatFits(in: .horizontal) {
+            landscapeActionsContent
+            ScrollView(.horizontal) {
+                landscapeActionsContent
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    private var landscapeActionsContent: some View {
+        HStack(spacing: 12) {
                 #if targetEnvironment(macCatalyst)
                 desktopVolumeControl
                 #endif
@@ -1402,8 +1411,6 @@ private struct PlayerBottomBar: View {
                 .glassEffectTransition(.materialize)
             }
             .padding(.vertical, 2)
-        }
-        .scrollIndicators(.hidden)
     }
 }
 

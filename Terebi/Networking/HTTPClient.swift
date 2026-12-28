@@ -47,6 +47,8 @@ actor HTTPClient {
     private var sessionRevision = UUID()
     private var bootstrapped = false
     private var bootstrapTask: Task<Void, Never>?
+    private var ticketExpires = 0
+    private var ticketRefreshTask: Task<Void, Never>?
 
     private init() {
         let configuration = URLSessionConfiguration.default
@@ -332,7 +334,20 @@ actor HTTPClient {
     }
 
     private func bootstrapIfNeeded() async {
-        guard !bootstrapped else { return }
+        if bootstrapped {
+            let now = Int(Date().timeIntervalSince1970)
+            if ticketExpires > 0, ticketExpires <= now + 3600 {
+                if let ticketRefreshTask {
+                    await ticketRefreshTask.value
+                } else {
+                    let task = Task { await self.ensureWebTicketIfNeeded() }
+                    ticketRefreshTask = task
+                    await task.value
+                    ticketRefreshTask = nil
+                }
+            }
+            return
+        }
         if let bootstrapTask {
             await bootstrapTask.value
             return
@@ -395,6 +410,7 @@ actor HTTPClient {
         if let savedTicket = UserDefaults.standard.string(forKey: "bili.ticket"),
            !savedTicket.isEmpty,
            savedExpires > now + 3600 {
+            ticketExpires = savedExpires
             anonymousCookie = Self.mergeCookies(
                 anonymous: anonymousCookie,
                 login: "bili_ticket=\(savedTicket); bili_ticket_expires=\(savedExpires)"
@@ -436,6 +452,7 @@ actor HTTPClient {
         else { return }
 
         let expires = (envelope.data?.createdAt ?? now) + (envelope.data?.ttl ?? 259200)
+        ticketExpires = expires
         UserDefaults.standard.set(ticket, forKey: "bili.ticket")
         UserDefaults.standard.set(expires, forKey: "bili.ticket.expires")
         anonymousCookie = Self.mergeCookies(

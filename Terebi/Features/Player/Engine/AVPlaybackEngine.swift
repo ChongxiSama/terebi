@@ -267,6 +267,8 @@ final class AVPlaybackEngine {
     private func install(_ item: AVPlayerItem, length: Double? = nil) {
         seekID += 1
         seeking = false
+        previewSeekInFlight = false
+        queuedPreviewTime = nil
         position = pendingSeekTime ?? 0
         duration = length ?? 0
         bufferedDuration = 0
@@ -729,6 +731,7 @@ final class AVPlaybackEngine {
                 isAtmos = false
             }
             prepareForRetry()
+            playbackRetryTask?.cancel()
             playbackRetryTask = Task { [weak self] in
                 do {
                     try await retry()
@@ -762,6 +765,7 @@ final class AVPlaybackEngine {
                   let rawType = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   let type = AVAudioSession.InterruptionType(rawValue: rawType)
             else { return }
+            let rawOptions = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
 
             Task { @MainActor [weak self] in
                 guard let self, Self.owner === self else { return }
@@ -770,7 +774,6 @@ final class AVPlaybackEngine {
                     self.resumeAfterInterruption = self.wantsPlayback
                     self.pause()
                 case .ended:
-                    let rawOptions = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
                     let options = AVAudioSession.InterruptionOptions(rawValue: rawOptions)
                     if options.contains(.shouldResume), self.resumeAfterInterruption {
                         self.play()
