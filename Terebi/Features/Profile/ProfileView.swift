@@ -366,7 +366,7 @@ private struct ProfileLoggedOutHero: View {
             Image(systemName: hasStoredSession ? "wifi.exclamationmark" : "person.crop.circle.fill")
                 .font(.system(size: 72))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color.biliPink)
 
             VStack(spacing: 5) {
                 Text(hasStoredSession ? "无法获取账号信息" : "哔哩哔哩账户")
@@ -383,7 +383,7 @@ private struct ProfileLoggedOutHero: View {
                 HStack(spacing: 12) {
                     Button("重试", action: onRetry)
                         .buttonStyle(.glassProminent)
-                        .tint(.accentColor)
+                        .tint(Color.biliPink)
                     Button("重新登录", action: onRequestLogin)
                         .buttonStyle(.bordered)
                         .buttonBorderShape(.capsule)
@@ -392,7 +392,7 @@ private struct ProfileLoggedOutHero: View {
             } else {
                 Button("登录账号", action: onRequestLogin)
                     .buttonStyle(.glassProminent)
-                    .tint(.accentColor)
+                    .tint(Color.biliPink)
                     .padding(.top, 2)
             }
         }
@@ -484,7 +484,7 @@ private struct ProfileRecentCard: View {
                     if item.duration > 0, (item.isFinished || item.progress > 0) {
                         let value = item.isFinished ? Double(item.duration) : min(item.progress, Double(item.duration))
                         ProgressView(value: value, total: Double(item.duration))
-                            .tint(.accentColor)
+                            .tint(Color.biliPink)
                             .scaleEffect(y: 0.7, anchor: .bottom)
                     }
                 }

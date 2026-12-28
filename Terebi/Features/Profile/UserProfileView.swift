@@ -1201,7 +1201,7 @@ private struct UserSpaceHeroHeader: View {
         VStack(alignment: .leading, spacing: 0) {
             LinearGradient(
                 colors: [
-                    Color.accentColor.opacity(0.24),
+                    Color.biliPink.opacity(0.24),
                     Color(uiColor: .secondarySystemBackground),
                 ],
                 startPoint: .topLeading,
@@ -1255,7 +1255,7 @@ private struct UserSpaceHeroHeader: View {
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)
                             .controlSize(.small)
-                            .tint(.accentColor)
+                            .tint(Color.biliPink)
                         }
 
                         if !isSelf {
@@ -1281,10 +1281,10 @@ private struct UserSpaceHeroHeader: View {
                         if let level = info?.level?.value, level > 0 {
                             Text("LV\(level)")
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(Color.biliPink)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(Color.accentColor.opacity(0.12), in: Capsule())
+                                .background(Color.biliPink.opacity(0.12), in: Capsule())
                                 .fixedSize()
                         }
 
@@ -1400,7 +1400,7 @@ private struct UserSpaceAvatar: View {
             .overlay {
                 Circle()
                     .strokeBorder(
-                        liveRoomID != nil ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.primary.opacity(0.08)),
+                        liveRoomID != nil ? AnyShapeStyle(Color.biliPink) : AnyShapeStyle(Color.primary.opacity(0.08)),
                         lineWidth: liveRoomID != nil ? 2.5 : AppMetrics.hairline
                     )
             }
@@ -1411,7 +1411,7 @@ private struct UserSpaceAvatar: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1.5)
-                    .background(Color.accentColor, in: Capsule())
+                    .background(Color.biliPink, in: Capsule())
                     .offset(y: 4)
             }
         }
@@ -1454,7 +1454,7 @@ private struct UserSpaceFollowButton: View {
             .background(
                 isFollowing
                     ? AnyShapeStyle(Color(uiColor: .secondarySystemBackground))
-                    : AnyShapeStyle(Color.accentColor),
+                    : AnyShapeStyle(Color.biliPink),
                 in: Capsule()
             )
             .overlay {
@@ -2321,10 +2321,10 @@ private struct UserSpaceFolderRow: View {
         HStack(spacing: 12) {
             Image(systemName: "folder.fill")
                 .font(.body)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color.biliPink)
                 .frame(width: 34, height: 34)
                 .background(
-                    Color.accentColor.opacity(0.12),
+                    Color.biliPink.opacity(0.12),
                     in: RoundedRectangle(cornerRadius: 10, style: .continuous)
                 )
                 .accessibilityHidden(true)

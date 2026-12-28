@@ -370,7 +370,7 @@ private struct ArticleReaderHeader: View {
                         .background(
                             isFollowing
                                 ? AnyShapeStyle(Color(uiColor: .secondarySystemBackground))
-                                : AnyShapeStyle(Color.accentColor),
+                                : AnyShapeStyle(Color.biliPink),
                             in: Capsule()
                         )
                     }
@@ -463,7 +463,7 @@ private struct ArticleBlockRow: View {
             case .quote(_, let text):
                 HStack(alignment: .top, spacing: 12) {
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.65))
+                        .fill(Color.biliPink.opacity(0.65))
                         .frame(width: 3)
 
                     Text(text)
@@ -530,12 +530,12 @@ private struct ArticleReaderFooterBar: View {
                         .contentTransition(.numericText())
                 }
                 .font(.subheadline.weight(.medium).monospacedDigit())
-                .foregroundStyle(isLiked ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary))
+                .foregroundStyle(isLiked ? AnyShapeStyle(Color.biliPink) : AnyShapeStyle(.primary))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
                 .background(
                     isLiked
-                        ? AnyShapeStyle(Color.accentColor.opacity(0.12))
+                        ? AnyShapeStyle(Color.biliPink.opacity(0.12))
                         : AnyShapeStyle(Color(uiColor: .secondarySystemBackground)),
                     in: Capsule()
                 )

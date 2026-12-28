@@ -1084,7 +1084,7 @@ private struct PlayerAmbientProgressBar: View {
             }
 
             Rectangle()
-                .fill(Color.accentColor)
+                .fill(Color.biliPink)
                 .scaleEffect(x: played, y: 1, anchor: .leading)
         }
         .frame(height: 2)

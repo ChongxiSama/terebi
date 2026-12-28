@@ -138,7 +138,7 @@ private struct BlocklistContent: View {
                                 Button("恢复推荐") {
                                     onUnmute(author)
                                 }
-                                .tint(.accentColor)
+                                .tint(Color.biliPink)
                             }
                         }
                     } header: {

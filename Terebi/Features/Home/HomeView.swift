@@ -380,7 +380,7 @@ private struct HomeUndoBanner: View {
 
             Button("撤销", action: onUndo)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color.biliPink)
                 .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)

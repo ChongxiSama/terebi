@@ -702,7 +702,7 @@ private struct NotificationBodyColumn: View {
                 HStack(spacing: 5) {
                     if isUnread {
                         Circle()
-                            .fill(Color.accentColor)
+                            .fill(Color.biliPink)
                             .frame(width: 7, height: 7)
                             .accessibilityLabel("未读")
                     }
@@ -747,12 +747,12 @@ private struct NotificationBodyColumn: View {
                 if targetBVID != nil {
                     Label("播放相关视频", systemImage: "play.circle.fill")
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.biliPink)
                         .padding(.top, 2)
                 } else if targetURI != nil {
                     Label("查看详情", systemImage: "arrow.up.right.square")
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.biliPink)
                         .padding(.top, 2)
                 }
             }

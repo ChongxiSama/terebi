@@ -482,7 +482,7 @@ struct DynamicArticleCard: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("专栏", systemImage: "doc.richtext")
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.biliPink)
 
                     Text(title)
                         .font(.subheadline.weight(.semibold))
@@ -617,12 +617,12 @@ private struct DynamicDetailActionBar: View {
                         .contentTransition(.numericText())
                 }
                 .font(.subheadline.weight(.medium).monospacedDigit())
-                .foregroundStyle(isLiked ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary))
+                .foregroundStyle(isLiked ? AnyShapeStyle(Color.biliPink) : AnyShapeStyle(.primary))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(
                     isLiked
-                        ? AnyShapeStyle(Color.accentColor.opacity(0.12))
+                        ? AnyShapeStyle(Color.biliPink.opacity(0.12))
                         : AnyShapeStyle(Color(uiColor: .secondarySystemBackground)),
                     in: Capsule()
                 )

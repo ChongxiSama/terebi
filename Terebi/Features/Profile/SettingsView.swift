@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage(PlayerSettings.qnKey) private var preferredQn = 0
     @AppStorage(PlayerSettings.danmakuEnabledKey) private var danmakuEnabled = true
     @State private var danmakuStore = DanmakuSettingsStore.shared
+    @State private var themeStore = ThemeStore.shared
     @State private var cacheDescription = "计算中…"
 
     private var feedModeTitle: String {
@@ -35,7 +36,7 @@ struct SettingsView: View {
                         title: "播放设置",
                         summary: PreferredQualityOption.option(for: preferredQn).shortTitle,
                         systemImage: "play.fill",
-                        tint: .accentColor
+                        tint: themeStore.color
                     )
                 }
 
@@ -57,7 +58,7 @@ struct SettingsView: View {
                 } label: {
                     SettingsEntryRow(
                         title: "首页与通用",
-                        summary: feedModeTitle,
+                        summary: "\(themeStore.selected.title) · \(feedModeTitle)",
                         systemImage: "rectangle.grid.2x2.fill",
                         tint: .orange
                     )
@@ -266,7 +267,7 @@ private struct QualityOptionRow: View {
                 if isSelected {
                     Image(systemName: "checkmark")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.biliPink)
                 }
             }
             .contentShape(Rectangle())
@@ -433,9 +434,42 @@ private struct GeneralSettingsView: View {
     @AppStorage(PlayerSettings.recommendFeedModeKey) private var recommendFeedModeRaw = RecommendFeedMode.web.rawValue
     @AppStorage(PlayerSettings.incognitoModeKey) private var isIncognitoMode = false
     @AppStorage(PlayerSettings.filterCommerceDynamicsKey) private var filterCommerceDynamics = false
+    @State private var themeStore = ThemeStore.shared
 
     var body: some View {
         Form {
+            Section {
+                ForEach(AppTheme.allCases) { theme in
+                    Button {
+                        themeStore.selected = theme
+                    } label: {
+                        HStack(spacing: 12) {
+                            Circle()
+                                .fill(theme.color)
+                                .frame(width: 22, height: 22)
+                                .overlay {
+                                    Circle()
+                                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                                }
+                            Text(theme.title)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if themeStore.selected == theme {
+                                Image(systemName: "checkmark")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(theme.color)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            } header: {
+                Text("主题色")
+            } footer: {
+                Text("切换后立即生效，覆盖按钮、标签、高亮和播放器等界面强调色。")
+            }
+
             Section {
                 ForEach(RecommendFeedMode.appAvailable ? RecommendFeedMode.allCases : [.web]) { mode in
                     Button {
@@ -448,7 +482,7 @@ private struct GeneralSettingsView: View {
                             if RecommendFeedMode.resolved(recommendFeedModeRaw) == mode {
                                 Image(systemName: "checkmark")
                                     .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(Color.biliPink)
                             }
                         }
                         .contentShape(Rectangle())
@@ -483,6 +517,7 @@ private struct GeneralSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(hidesTabBar ? .hidden : .automatic, for: .tabBar)
         .sensoryFeedback(.selection, trigger: recommendFeedModeRaw)
+        .sensoryFeedback(.selection, trigger: themeStore.selected)
     }
 }
 
@@ -586,7 +621,7 @@ private struct AboutSettingsView: View {
                                 .scaledToFit()
                         } else {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(Color.accentColor.gradient)
+                                .fill(Color.biliPink.gradient)
                                 .overlay {
                                     Image(systemName: "tv.fill")
                                         .font(.system(size: 34, weight: .semibold))
@@ -804,7 +839,7 @@ private struct DanmakuAreaPresetButton: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
                 .background(
-                    isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color(uiColor: .secondarySystemFill)),
+                    isSelected ? AnyShapeStyle(Color.biliPink) : AnyShapeStyle(Color(uiColor: .secondarySystemFill)),
                     in: Capsule()
                 )
         }
@@ -1058,7 +1093,7 @@ struct DanmakuLandscapeDrawer: View {
                         )
                     )
                     .font(.subheadline.weight(.medium))
-                    .tint(.accentColor)
+                    .tint(Color.biliPink)
 
                     drawerSlider(
                         title: "不透明度",
@@ -1163,7 +1198,7 @@ struct DanmakuLandscapeDrawer: View {
                         Toggle("合并刷屏 ×N", isOn: $store.mergeDuplicates)
                     }
                     .font(.caption)
-                    .tint(.accentColor)
+                    .tint(Color.biliPink)
 
                     drawerSlider(
                         title: "智能屏蔽等级",
@@ -1260,7 +1295,7 @@ struct DanmakuLandscapeDrawer: View {
             }
             Slider(value: value, in: range, step: step)
                 .controlSize(.mini)
-                .tint(.accentColor)
+                .tint(Color.biliPink)
         }
     }
 
@@ -1273,7 +1308,7 @@ struct DanmakuLandscapeDrawer: View {
                 .font(.caption2.weight(active ? .semibold : .medium))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
-                .background(active ? Color.accentColor : Color.white.opacity(0.14), in: Capsule())
+                .background(active ? Color.biliPink : Color.white.opacity(0.14), in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -1291,7 +1326,7 @@ struct DanmakuLandscapeDrawer: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
             .background(
-                isOn.wrappedValue ? Color.accentColor.opacity(0.85) : Color.white.opacity(0.12),
+                isOn.wrappedValue ? Color.biliPink.opacity(0.85) : Color.white.opacity(0.12),
                 in: Capsule()
             )
         }

@@ -110,7 +110,7 @@ struct RootView: View {
         )
         .environment(playerRouter)
         .environment(\.playerZoomNamespace, playerZoomNamespace)
-        .tint(.accentColor)
+        .tint(ThemeStore.shared.color)
         .sensoryFeedback(.selection, trigger: selectedTab)
         .compactTabFallback(selectedTab: $selectedTab, homeSection: $homeSection)
         .fullScreenCover(item: $playerRouter.presented, onDismiss: presentPendingLinks) { item in
@@ -126,10 +126,12 @@ struct RootView: View {
             .environment(playerRouter)
             .environment(\.playerZoomNamespace, playerZoomNamespace)
             .environment(\.isInsidePlayerModal, true)
+            .tint(ThemeStore.shared.color)
             .navigationTransition(.zoom(sourceID: item.sourceID, in: playerZoomNamespace))
         }
         .sheet(isPresented: $showLogin, onDismiss: presentPendingLinks) {
             LoginView()
+                .tint(ThemeStore.shared.color)
         }
         .onChange(of: playerRouter.returnToHomeTrigger) { _, _ in
             withAnimation(.snappy(duration: 0.25)) {
@@ -439,7 +441,7 @@ private struct SidebarAccountHeader: View {
                             .overlay {
                                 Image(systemName: profile == nil ? "person.crop.circle.badge.plus" : "person.fill")
                                     .font(.callout)
-                                    .foregroundStyle(profile == nil ? Color.accentColor : .secondary)
+                                    .foregroundStyle(profile == nil ? Color.biliPink : .secondary)
                             }
                     }
                 }
@@ -568,7 +570,7 @@ private struct MiniPlayerBar: View {
                     } else {
                         Image(systemName: playMode == .listen ? "headphones" : "play.tv")
                             .font(isInline ? .subheadline : .title3)
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.biliPink)
                             .frame(width: isInline ? 24 : 36, height: isInline ? 24 : 32)
                     }
 

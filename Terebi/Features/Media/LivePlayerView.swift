@@ -1813,7 +1813,7 @@ private struct LiveSuperChatStrip: View {
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(Color(hexString: sc.backgroundBottomColorHex) ?? Color.accentColor, in: Capsule())
+                        .background(Color(hexString: sc.backgroundBottomColorHex) ?? Color.biliPink, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -1918,7 +1918,7 @@ private struct LiveChatMessageRow: View {
         if let hex = message.unameColor, let parsed = Color(hexString: hex) {
             return parsed
         }
-        return message.isSelf ? Color.accentColor : Color.secondary
+        return message.isSelf ? Color.biliPink : Color.secondary
     }
 
     var body: some View {
@@ -1949,10 +1949,10 @@ private struct LiveChatMessageRow: View {
                                 .monospacedDigit()
                         }
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.biliPink)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
-                        .background(Color.accentColor.opacity(0.14), in: Capsule())
+                        .background(Color.biliPink.opacity(0.14), in: Capsule())
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
@@ -1988,7 +1988,7 @@ private struct LiveChatMessageRow: View {
         .padding(.vertical, message.isSuperChat ? 8 : 6)
         .background(
             message.isSuperChat
-                ? AnyShapeStyle(Color(hexString: message.backgroundColorHex ?? "") ?? Color.accentColor)
+                ? AnyShapeStyle(Color(hexString: message.backgroundColorHex ?? "") ?? Color.biliPink)
                 : AnyShapeStyle(Color(uiColor: .secondarySystemBackground)),
             in: RoundedRectangle(cornerRadius: AppMetrics.compactRadius, style: .continuous)
         )
@@ -2099,7 +2099,7 @@ private struct LiveEmoticonPickerSheet: View {
                                 .buttonStyle(.bordered)
                                 .buttonBorderShape(.capsule)
                                 .controlSize(.small)
-                                .tint(isSelected ? Color.accentColor : Color.secondary)
+                                .tint(isSelected ? Color.biliPink : Color.secondary)
                             }
                         }
                         .padding(.horizontal, 16)
@@ -2260,7 +2260,7 @@ private struct LiveSuperChatDetailSheet: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(hexString: superChat.backgroundBottomColorHex) ?? Color.accentColor)
+        .background(Color(hexString: superChat.backgroundBottomColorHex) ?? Color.biliPink)
     }
 }
 

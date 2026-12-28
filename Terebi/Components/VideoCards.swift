@@ -4,8 +4,8 @@ import SwiftUI
 import UIKit
 
 extension Color {
-    static let biliPink = Color.accentColor
-    static let biliPinkText = Color.accentColor
+    @MainActor static var biliPink: Color { ThemeStore.shared.color }
+    @MainActor static var biliPinkText: Color { ThemeStore.shared.color }
 }
 
 enum ImageCacheStore {

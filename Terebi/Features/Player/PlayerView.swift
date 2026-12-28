@@ -795,7 +795,7 @@ private struct PlayerAuthorRow: View {
                 .background(
                     isFollowing
                         ? AnyShapeStyle(Color(uiColor: .secondarySystemBackground))
-                        : AnyShapeStyle(Color.accentColor),
+                        : AnyShapeStyle(Color.biliPink),
                     in: Capsule()
                 )
                 .overlay {
@@ -1028,7 +1028,7 @@ private struct PlayerActionChip: View {
         .padding(.vertical, 7)
         .background(
             isActive
-                ? AnyShapeStyle(Color.accentColor.opacity(0.10))
+                ? AnyShapeStyle(Color.biliPink.opacity(0.10))
                 : AnyShapeStyle(Color(uiColor: .secondarySystemBackground)),
             in: Capsule()
         )
@@ -1036,7 +1036,7 @@ private struct PlayerActionChip: View {
             Capsule()
                 .strokeBorder(
                     isActive
-                        ? AnyShapeStyle(Color.accentColor.opacity(0.24))
+                        ? AnyShapeStyle(Color.biliPink.opacity(0.24))
                         : AnyShapeStyle(Color.primary.opacity(0.08)),
                     lineWidth: AppMetrics.hairline
                 )
@@ -1084,7 +1084,7 @@ private struct PlayerAISummaryCard: View {
             HStack {
                 Label("AI 视频总结", systemImage: "sparkles")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.biliPink)
                 Spacer()
                 Button("关闭", systemImage: "xmark", action: onClose)
                     .labelStyle(.iconOnly)
@@ -1115,7 +1115,7 @@ private struct PlayerAISummaryCard: View {
                                 HStack(spacing: 6) {
                                     Text(Formatters.duration(Int(section.timestamp)))
                                         .font(.caption2.weight(.semibold).monospacedDigit())
-                                        .foregroundStyle(Color.accentColor)
+                                        .foregroundStyle(Color.biliPink)
                                     Text(section.title)
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(.primary)
@@ -1513,10 +1513,10 @@ private struct PlayerCommentPreviewCard: View {
                                 if comment.isTop {
                                     Text("置顶")
                                         .font(.system(size: 10, weight: .semibold))
-                                        .foregroundStyle(Color.accentColor)
+                                        .foregroundStyle(Color.biliPink)
                                         .padding(.horizontal, 5)
                                         .padding(.vertical, 1)
-                                        .background(Color.accentColor.opacity(0.12), in: Capsule())
+                                        .background(Color.biliPink.opacity(0.12), in: Capsule())
                                 }
 
                                 Text(comment.userName)
@@ -1972,7 +1972,7 @@ struct FavoritePickerSheet: View {
                             } label: {
                                 Label("新建收藏夹", systemImage: "plus.circle.fill")
                                     .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(Color.biliPink)
                                     .frame(minHeight: 40)
                                     .contentShape(Rectangle())
                             }
@@ -2224,7 +2224,7 @@ private struct DanmakuComposer: View {
                                     .overlay {
                                         if selected {
                                             Circle()
-                                                .strokeBorder(Color.accentColor, lineWidth: 2)
+                                                .strokeBorder(Color.biliPink, lineWidth: 2)
                                         }
                                     }
                             }
@@ -2686,7 +2686,7 @@ private struct DanmakuInspectorRow: View {
                 if item.id > 0 {
                     Button(action: onToggleLike) {
                         Label(isLiked ? "已赞" : "点赞", systemImage: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
-                            .foregroundStyle(isLiked ? Color.accentColor : Color.secondary)
+                            .foregroundStyle(isLiked ? Color.biliPink : Color.secondary)
                     }
                     .disabled(isPending)
                 }

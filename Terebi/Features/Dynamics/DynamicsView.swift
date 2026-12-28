@@ -894,7 +894,7 @@ private struct DynamicPostActionBar: View {
                         Text(post.likeCount > 0 ? Formatters.count(post.likeCount) : "赞")
                             .contentTransition(.numericText())
                     }
-                    .foregroundStyle(post.isLiked ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(post.isLiked ? AnyShapeStyle(Color.biliPink) : AnyShapeStyle(.secondary))
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
                 }
@@ -1035,7 +1035,7 @@ private struct DynamicPortalUPButton: View {
                         .overlay {
                             Circle()
                                 .strokeBorder(
-                                    (up.isLive || isSelected) ? Color.accentColor : Color.primary.opacity(0.08),
+                                    (up.isLive || isSelected) ? Color.biliPink : Color.primary.opacity(0.08),
                                     lineWidth: (up.isLive || isSelected) ? 2 : 0.5
                                 )
                         }
@@ -1047,10 +1047,10 @@ private struct DynamicPortalUPButton: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
-                            .background(Color.accentColor, in: Capsule())
+                            .background(Color.biliPink, in: Capsule())
                     } else if up.hasUpdate {
                         Circle()
-                            .fill(Color.accentColor)
+                            .fill(Color.biliPink)
                             .frame(width: 8, height: 8)
                             .overlay {
                                 Circle()

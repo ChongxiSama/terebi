@@ -92,7 +92,7 @@ private struct WebLoginPane: View {
             if controller.page.isLoading {
                 ProgressView(value: max(0.08, controller.page.estimatedProgress))
                     .progressViewStyle(.linear)
-                    .tint(.accentColor)
+                    .tint(Color.biliPink)
             }
 
             if let errorMessage = controller.errorMessage {
@@ -108,7 +108,7 @@ private struct WebLoginPane: View {
                         controller.reload()
                     }
                     .buttonStyle(.glassProminent)
-                    .tint(.accentColor)
+                    .tint(Color.biliPink)
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

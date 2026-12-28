@@ -1090,7 +1090,7 @@ private struct CommentListBody: View {
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.biliPink)
                     }
                 }
             }
@@ -1202,7 +1202,7 @@ private struct CommentRowView: View {
                         .buttonStyle(.bordered)
                         .buttonBorderShape(.capsule)
                         .controlSize(.mini)
-                        .tint(.accentColor)
+                        .tint(Color.biliPink)
                         .padding(.top, 2)
                     }
                 }
@@ -1539,7 +1539,7 @@ private struct CommentTimestampStrip: View {
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                     .controlSize(.mini)
-                    .tint(.accentColor)
+                    .tint(Color.biliPink)
                 }
             }
         }
@@ -1589,7 +1589,7 @@ private struct CommentMetaBarView: View {
                             .contentTransition(.numericText())
                     }
                 }
-                .foregroundStyle(isLiked ? Color.accentColor : Color.secondary)
+                .foregroundStyle(isLiked ? Color.biliPink : Color.secondary)
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
             }
@@ -1619,7 +1619,7 @@ private struct CommentMetaBarView: View {
             if showsDialogButton, let onOpenDialog {
                 Button(action: onOpenDialog) {
                     Text("查看对话")
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.biliPink)
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())
                 }
@@ -1774,7 +1774,7 @@ struct CommentInputBar: View {
                     } label: {
                         Image(systemName: showEmotePanel ? "keyboard" : "face.smiling")
                             .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(showEmotePanel ? Color.accentColor : Color.secondary)
+                            .foregroundStyle(showEmotePanel ? Color.biliPink : Color.secondary)
                             .frame(width: 34, height: 38)
                             .contentShape(Rectangle())
                     }
@@ -2009,11 +2009,11 @@ private struct CommentEmotePanel: View {
                                         .font(.caption.weight(selected ? .semibold : .regular))
                                         .lineLimit(1)
                                 }
-                                .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                                .foregroundStyle(selected ? Color.biliPink : Color.secondary)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(
-                                    selected ? Color.accentColor.opacity(0.12) : Color.clear,
+                                    selected ? Color.biliPink.opacity(0.12) : Color.clear,
                                     in: Capsule()
                                 )
                             }

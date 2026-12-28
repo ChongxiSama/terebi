@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		02790872DBF3A69F753F6566 /* DownloadStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD37E893AC3A91D5324569E1 /* DownloadStateTests.swift */; };
 		042AC1FD19AE603508CFD647 /* SponsorBlockClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DB1CB828A31E3923CED21EE /* SponsorBlockClient.swift */; };
+		F7DF3CF06E94BAB8506B8516 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7576C7B2CAB3A4A0BD99DA6 /* AppTheme.swift */; };
 		047FF157B7A4869A758CBC65 /* PlayerSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B9A87A474A005C7FE1F472E /* PlayerSettings.swift */; };
 		06A8D0FA405F4E8A23EA532C /* SocialFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB638694D9B85EB0291ED8F6 /* SocialFeatureTests.swift */; };
 		085A5F14F9D613099737D079 /* PrivateMessagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86ECDDD78077095FE0A99D58 /* PrivateMessagesView.swift */; };
@@ -173,6 +174,7 @@
 		3311B934CE15622A9CA651A4 /* CommentSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentSection.swift; sourceTree = "<group>"; };
 		35C00378F46F1D0D8DC1CDFD /* DASHProxyServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DASHProxyServer.swift; sourceTree = "<group>"; };
 		3992436BF7EE723EFCD73BE5 /* TerebiShareMac-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "TerebiShareMac-Info.plist"; sourceTree = "<group>"; };
+		F7576C7B2CAB3A4A0BD99DA6 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
 		3B9A87A474A005C7FE1F472E /* PlayerSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerSettings.swift; sourceTree = "<group>"; };
 		440014A8305AE86AD1783F0E /* ShortVideoFeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortVideoFeedView.swift; sourceTree = "<group>"; };
 		481A049CE167FD886EE41114 /* BiliAPI+DynamicPublishing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BiliAPI+DynamicPublishing.swift"; sourceTree = "<group>"; };
@@ -474,6 +476,7 @@
 				77026B4AE2C5476595C1AECE /* Formatters.swift */,
 				59FEA1FD341751E56DD36778 /* KeychainStore.swift */,
 				3B9A87A474A005C7FE1F472E /* PlayerSettings.swift */,
+				F7576C7B2CAB3A4A0BD99DA6 /* AppTheme.swift */,
 				CDF5BBEFA04C5D5E43DFA3AB /* QRCodeRenderer.swift */,
 			);
 			path = Utilities;
@@ -817,6 +820,7 @@
 				5C5302D0D50AC03BB003E238 /* PlaybackBuilder.swift in Sources */,
 				17FC1BBD2AEB9E92390D95CE /* PlaybackCoordinator.swift in Sources */,
 				047FF157B7A4869A758CBC65 /* PlayerSettings.swift in Sources */,
+				F7DF3CF06E94BAB8506B8516 /* AppTheme.swift in Sources */,
 				4DB3A6488E614AFB834BD1DC /* PlayerMenuButton.swift in Sources */,
 				6A7BB2C61C7D44BE90B88B78 /* PlayerMenuItems.swift in Sources */,
 				EAC001513D86BAE2C3588A4F /* PlayerSurface.swift in Sources */,
@@ -895,7 +899,7 @@
 				CODE_SIGN_ENTITLEMENTS = Support/ShareMac.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122801;
+				CURRENT_PROJECT_VERSION = 2026122901;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/TerebiShareMac-Info.plist";
@@ -927,7 +931,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Support/TerebiMac.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122801;
+				CURRENT_PROJECT_VERSION = 2026122901;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
@@ -1018,7 +1022,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Support/TerebiMac.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122801;
+				CURRENT_PROJECT_VERSION = 2026122901;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
@@ -1049,7 +1053,7 @@
 				CODE_SIGN_ENTITLEMENTS = Support/Share.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122801;
+				CURRENT_PROJECT_VERSION = 2026122901;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/TerebiShareiOS-Info.plist";
@@ -1080,7 +1084,7 @@
 				CODE_SIGN_ENTITLEMENTS = Support/ShareMac.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122801;
+				CURRENT_PROJECT_VERSION = 2026122901;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/TerebiShareMac-Info.plist";
@@ -1219,7 +1223,7 @@
 				CODE_SIGN_ENTITLEMENTS = Support/Share.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122801;
+				CURRENT_PROJECT_VERSION = 2026122901;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/TerebiShareiOS-Info.plist";

@@ -20,6 +20,7 @@ struct TerebiApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var auth = AuthStore.shared
     @State private var history = HistoryStore.shared
+    @State private var theme = ThemeStore.shared
 
     init() {
         URLCache.shared = URLCache(
@@ -33,6 +34,8 @@ struct TerebiApp: App {
             content
                 .environment(auth)
                 .environment(history)
+                .environment(theme)
+                .tint(theme.color)
         }
         #if targetEnvironment(macCatalyst)
         .defaultSize(width: 1100, height: 760)
