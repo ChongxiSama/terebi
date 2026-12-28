@@ -138,10 +138,11 @@ jobs:
             "$RUNNER_TEMP/release-assets/Terebi-macOS.dmg"
             "$RUNNER_TEMP/release-assets/Terebi-macOS.dmg.sha256"
           )
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "${assets[@]}" --clobber
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$tag" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
               --title "Terebi $tag" \
               --generate-notes
           fi

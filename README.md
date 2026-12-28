@@ -27,6 +27,16 @@ Terebi 是个人业余发起的技术实验，探索用 Swift 处理分离的音
 > [!WARNING]
 > **本项目与哔哩哔哩无隶属或合作关系。** 使用第三方客户端可能违反平台协议并影响账号状态。实现代码主要由 AI 生成，未经完整人工审查与安全审计，请自行评估风险后再使用或登录个人账号。
 
+## 预览
+
+<p align="center">
+  <img src="docs/screenshots/home.jpg" alt="首页推荐" width="240">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/player.jpg" alt="视频播放" width="240">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/dynamics.jpg" alt="动态页" width="240">
+</p>
+
 ## 主要特性
 
 | 模块 | 功能 |
