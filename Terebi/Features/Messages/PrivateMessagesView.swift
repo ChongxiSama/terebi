@@ -1,4 +1,5 @@
 import Observation
+import PhotosUI
 import SwiftUI
 
 @MainActor
@@ -10,6 +11,9 @@ final class PrivateConversationsModel {
     private(set) var isRefreshing = false
     private(set) var hasMore = false
     private(set) var error: String?
+    private(set) var pinnedIDs: Set<Int64> = []
+    private(set) var mutedIDs: Set<Int64> = []
+    var toastMessage: String?
     private var cursor: Int64?
     private var generation = UUID()
 
@@ -18,6 +22,10 @@ final class PrivateConversationsModel {
         if reset {
             generation = UUID()
             isRefreshing = false
+            if accountID != AuthStore.shared.sessionID {
+                pinnedIDs = []
+                mutedIDs = []
+            }
             accountID = AuthStore.shared.sessionID
             items = []
             cursor = nil
@@ -62,6 +70,90 @@ final class PrivateConversationsModel {
         } catch {
             guard generation == id, accountID == AuthStore.shared.sessionID, !Task.isCancelled else { return }
             self.error = error.localizedDescription
+        }
+    }
+
+    func clearAllUnread() async {
+        guard accountID == AuthStore.shared.sessionID else { return }
+        do {
+            let account = try SocialAccountContext.capture()
+            guard account.sessionID == accountID else { throw CancellationError() }
+            let count = try await BiliAPI.clearAllPrivateUnread(account: account)
+            try account.validate()
+            guard accountID == AuthStore.shared.sessionID else { return }
+            toastMessage = count > 0 ? "已将 \(count) 个会话标为已读" : "没有未读会话"
+            await load(reset: true)
+        } catch {
+            guard accountID == AuthStore.shared.sessionID, !Task.isCancelled else { return }
+            toastMessage = error.localizedDescription
+        }
+    }
+
+    func togglePinned(peerID: Int64) async {
+        let next = !pinnedIDs.contains(peerID)
+        do {
+            let account = try SocialAccountContext.capture()
+            guard account.sessionID == accountID else { throw CancellationError() }
+            try await BiliAPI.setPrivateSessionPinned(peerID: peerID, pinned: next, account: account)
+            try account.validate()
+            guard accountID == AuthStore.shared.sessionID else { return }
+            if next { pinnedIDs.insert(peerID) } else { pinnedIDs.remove(peerID) }
+            toastMessage = next ? "已置顶" : "已取消置顶"
+        } catch {
+            guard accountID == AuthStore.shared.sessionID, !Task.isCancelled else { return }
+            toastMessage = error.localizedDescription
+        }
+    }
+
+    func toggleDoNotDisturb(peerID: Int64) async {
+        let next = !mutedIDs.contains(peerID)
+        do {
+            let account = try SocialAccountContext.capture()
+            guard account.sessionID == accountID else { throw CancellationError() }
+            try await BiliAPI.setPrivateSessionDoNotDisturb(peerID: peerID, enabled: next, account: account)
+            try account.validate()
+            guard accountID == AuthStore.shared.sessionID else { return }
+            if next { mutedIDs.insert(peerID) } else { mutedIDs.remove(peerID) }
+            toastMessage = next ? "已开启免打扰" : "已关闭免打扰"
+        } catch {
+            guard accountID == AuthStore.shared.sessionID, !Task.isCancelled else { return }
+            toastMessage = error.localizedDescription
+        }
+    }
+
+    func removeSession(peerID: Int64) async {
+        do {
+            let account = try SocialAccountContext.capture()
+            guard account.sessionID == accountID else { throw CancellationError() }
+            try await BiliAPI.removePrivateSession(peerID: peerID, account: account)
+            try account.validate()
+            guard accountID == AuthStore.shared.sessionID else { return }
+            items.removeAll { $0.id == peerID }
+            pinnedIDs.remove(peerID)
+            mutedIDs.remove(peerID)
+            toastMessage = "已删除会话"
+            await refreshLatest()
+        } catch {
+            guard accountID == AuthStore.shared.sessionID, !Task.isCancelled else { return }
+            toastMessage = error.localizedDescription
+        }
+    }
+
+    func markReadIfNeeded(_ item: PrivateConversation) {
+        guard item.unread > 0, accountID == AuthStore.shared.sessionID else { return }
+        let expectedAccountID = accountID
+        Task {
+            do {
+                let account = try SocialAccountContext.capture()
+                guard account.sessionID == expectedAccountID else { return }
+                let page = try await BiliAPI.privateMessages(peerID: item.id, account: account)
+                try account.validate()
+                let ackSeqno = page.items.map(\.sequence).max() ?? 0
+                guard ackSeqno > 0 else { return }
+                try await BiliAPI.markPrivateSessionRead(peerID: item.id, ackSeqno: ackSeqno, account: account)
+                try account.validate()
+                await refreshLatest()
+            } catch {}
         }
     }
 
@@ -215,6 +307,71 @@ final class PrivateChatModel {
         }
     }
 
+    func sendImage(data: Data, fileName: String, peerID: Int64) {
+        guard !isSending else { return }
+        let account: SocialAccountContext
+        do {
+            account = try captureAccount()
+            guard account.sessionID == accountID else { throw CancellationError() }
+        } catch { sendError = error.localizedDescription; return }
+        let sendID = UUID()
+        sendGeneration = sendID
+        isSending = true
+        sendError = nil
+        sendTask = Task {
+            var didSend = false
+            defer {
+                if sendGeneration == sendID { isSending = false }
+            }
+            do {
+                let prepared = try await Task.detached(priority: .userInitiated) {
+                    try DynamicPhotoProcessor.prepare(data)
+                }.value
+                try validateAccount(account)
+                let message = try await BiliAPI.sendPrivateImage(
+                    data: prepared,
+                    fileName: fileName,
+                    peerID: peerID,
+                    account: account
+                )
+                try validateAccount(account)
+                guard accountID == account.sessionID, sendGeneration == sendID else { return }
+                if !items.contains(where: { $0.id == message.id }) { items.append(message) }
+                didSend = true
+            } catch {
+                guard sendGeneration == sendID, accountID == account.sessionID, accountID == AuthStore.shared.sessionID, !Task.isCancelled else { return }
+                sendError = error.localizedDescription
+            }
+            if sendGeneration == sendID { isSending = false }
+            if didSend {
+                await refreshLatest(peerID: peerID)
+            }
+        }
+    }
+
+    func recall(message: PrivateMessage, peerID: Int64) async {
+        guard message.senderID == ownID, !message.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let account: SocialAccountContext
+        do {
+            account = try captureAccount()
+            guard account.sessionID == accountID else { throw CancellationError() }
+        } catch {
+            guard accountID == AuthStore.shared.sessionID, !Task.isCancelled else { return }
+            sendError = error.localizedDescription
+            return
+        }
+        do {
+            try await BiliAPI.recallPrivateMessage(msgKey: message.id, peerID: peerID, account: account)
+            try validateAccount(account)
+            guard accountID == account.sessionID else { return }
+            sendError = nil
+            await refreshLatest(peerID: peerID)
+        } catch {
+            guard accountID == account.sessionID, accountID == AuthStore.shared.sessionID, !Task.isCancelled else { return }
+            sendError = error.localizedDescription
+        }
+    }
+
     func cancel() {
         generation = UUID()
         sendTask?.cancel()
@@ -254,6 +411,8 @@ struct PrivateMessagesView: View {
     @State private var showNewChat = false
     @State private var peerText = ""
     @State private var selectedPeer: PrivateChatDestination?
+    @State private var pendingDeletePeer: PrivateConversation?
+    @State private var isClearingUnread = false
 
     var body: some View {
         List {
@@ -261,8 +420,40 @@ struct PrivateMessagesView: View {
                 ContentUnavailableView("请先登录", systemImage: "person.crop.circle")
             } else if model.accountID == auth.sessionID {
                 ForEach(model.items) { item in
-                    PrivateConversationRow(item: item, sessionID: auth.sessionID) { destination in
+                    let isPinned = model.pinnedIDs.contains(item.id)
+                    let isMuted = model.mutedIDs.contains(item.id)
+                    PrivateConversationRow(
+                        item: item,
+                        sessionID: auth.sessionID,
+                        isPinned: isPinned,
+                        isMuted: isMuted
+                    ) { destination in
+                        model.markReadIfNeeded(item)
                         selectedPeer = destination
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button("删除", role: .destructive) {
+                            pendingDeletePeer = item
+                        }
+                        Button(isMuted ? "取消免打扰" : "免打扰") {
+                            Task { await model.toggleDoNotDisturb(peerID: item.id) }
+                        }
+                        .tint(.orange)
+                        Button(isPinned ? "取消置顶" : "置顶") {
+                            Task { await model.togglePinned(peerID: item.id) }
+                        }
+                        .tint(.blue)
+                    }
+                    .contextMenu {
+                        Button(isPinned ? "取消置顶" : "置顶", systemImage: isPinned ? "pin.slash" : "pin") {
+                            Task { await model.togglePinned(peerID: item.id) }
+                        }
+                        Button(isMuted ? "取消免打扰" : "免打扰", systemImage: isMuted ? "bell" : "bell.slash") {
+                            Task { await model.toggleDoNotDisturb(peerID: item.id) }
+                        }
+                        Button("删除会话", systemImage: "trash", role: .destructive) {
+                            pendingDeletePeer = item
+                        }
                     }
                 }
                 if let error = model.error {
@@ -278,6 +469,17 @@ struct PrivateMessagesView: View {
         .navigationTitle("私信")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Button("全部已读", systemImage: "envelope.open") {
+                    guard !isClearingUnread else { return }
+                    isClearingUnread = true
+                    Task {
+                        defer { isClearingUnread = false }
+                        await model.clearAllUnread()
+                    }
+                }
+                .disabled(!auth.isLoggedIn || isClearingUnread || model.items.isEmpty)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("新会话", systemImage: "square.and.pencil") { showNewChat = true }.disabled(!auth.isLoggedIn)
             }
         }
@@ -291,6 +493,23 @@ struct PrivateMessagesView: View {
             }
                 .disabled(Int64(peerText).map { $0 > 0 && $0 != auth.profile?.mid } != true)
         } message: { Text("输入对方的 B 站 UID") }
+        .confirmationDialog(
+            "删除会话",
+            isPresented: Binding(
+                get: { pendingDeletePeer != nil },
+                set: { if !$0 { pendingDeletePeer = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDeletePeer
+        ) { peer in
+            Button("删除", role: .destructive) {
+                Task { await model.removeSession(peerID: peer.id) }
+            }
+            Button("取消", role: .cancel) {}
+        } message: { peer in
+            Text("确定删除与「\(peer.name)」的会话吗？")
+        }
+        .toast(Binding(get: { model.toastMessage }, set: { model.toastMessage = $0 }))
         .navigationDestination(item: $selectedPeer) { destination in
             PrivateChatView(peerID: destination.peerID, displayName: destination.name, faceURL: destination.faceURL)
         }
@@ -311,6 +530,8 @@ struct PrivateMessagesView: View {
 private struct PrivateConversationRow: View {
     let item: PrivateConversation
     let sessionID: UUID
+    var isPinned = false
+    var isMuted = false
     let onOpen: (PrivateChatDestination) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var loader = PrivateProfileLoader()
@@ -330,10 +551,22 @@ private struct PrivateConversationRow: View {
                 PrivateMessageAvatar(name: name, faceURL: faceURL, size: 52)
                 VStack(alignment: .leading, spacing: 3) {
                     header {
-                        Text(name)
-                            .font(.headline)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 4) {
+                            Text(name)
+                                .font(.headline)
+                                .lineLimit(1)
+                            if isPinned {
+                                Image(systemName: "pin.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if isMuted {
+                                Image(systemName: "bell.slash.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         if let date = item.date {
                             PrivateConversationTime(date: date)
                                 .font(.subheadline)
@@ -501,11 +734,15 @@ private struct PrivateChatTimeline: View {
                 ForEach(items.enumerated(), id: \.element.id) { index, message in
                     let previous = index > 0 ? items[index - 1] : nil
                     let next = index + 1 < items.count ? items[index + 1] : nil
+                    let canRecall = message.senderID == model.ownID
+                        && !message.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        && message.text != "消息已撤回"
                     PrivateChatBubble(
                         message: message,
                         outgoing: message.senderID == model.ownID,
                         showTime: message.startsTimeGroup(after: previous),
-                        endsRun: next?.senderID != message.senderID || next?.startsTimeGroup(after: message) == true
+                        endsRun: next?.senderID != message.senderID || next?.startsTimeGroup(after: message) == true,
+                        onRecall: canRecall ? { Task { await model.recall(message: message, peerID: peerID) } } : nil
                     )
                 }
             }
@@ -570,6 +807,7 @@ private struct PrivateChatBubble: View {
     let outgoing: Bool
     let showTime: Bool
     let endsRun: Bool
+    var onRecall: (() -> Void)? = nil
 
     private var fill: Color {
         outgoing ? .blue : Color(uiColor: .systemGray5)
@@ -595,32 +833,41 @@ private struct PrivateChatBubble: View {
             }
             HStack(spacing: 0) {
                 if outgoing { Spacer(minLength: 48) }
-                if let url = message.imageURL {
-                    RemoteImage(url: url, contentMode: .fit, targetPixelWidth: 720)
-                        .frame(maxWidth: 240)
-                        .frame(height: 200)
-                        .clipShape(.rect(cornerRadius: 18))
-                        .accessibilityLabel("图片消息")
-                } else {
-                    Text(message.text)
-                        .textSelection(.enabled)
-                        .foregroundStyle(outgoing ? Color.white : Color.primary)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 8)
-                        .background(fill, in: .rect(cornerRadius: 19))
-                        .background(alignment: outgoing ? .bottomTrailing : .bottomLeading) {
-                            if endsRun {
-                                Path { path in
-                                    path.move(to: CGPoint(x: 0, y: 0))
-                                    path.addQuadCurve(to: CGPoint(x: -5, y: 16), control: CGPoint(x: 1, y: 13))
-                                    path.addQuadCurve(to: CGPoint(x: 12, y: 8), control: CGPoint(x: 5, y: 16))
-                                    path.closeSubpath()
+                Group {
+                    if let url = message.imageURL {
+                        RemoteImage(url: url, contentMode: .fit, targetPixelWidth: 720)
+                            .frame(maxWidth: 240)
+                            .frame(height: 200)
+                            .clipShape(.rect(cornerRadius: 18))
+                            .accessibilityLabel("图片消息")
+                    } else {
+                        Text(message.text)
+                            .textSelection(.enabled)
+                            .foregroundStyle(outgoing ? Color.white : Color.primary)
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 8)
+                            .background(fill, in: .rect(cornerRadius: 19))
+                            .background(alignment: outgoing ? .bottomTrailing : .bottomLeading) {
+                                if endsRun {
+                                    Path { path in
+                                        path.move(to: CGPoint(x: 0, y: 0))
+                                        path.addQuadCurve(to: CGPoint(x: -5, y: 16), control: CGPoint(x: 1, y: 13))
+                                        path.addQuadCurve(to: CGPoint(x: 12, y: 8), control: CGPoint(x: 5, y: 16))
+                                        path.closeSubpath()
+                                    }
+                                    .fill(fill)
+                                    .frame(width: 12, height: 16)
+                                    .scaleEffect(x: outgoing ? -1 : 1, y: 1)
                                 }
-                                .fill(fill)
-                                .frame(width: 12, height: 16)
-                                .scaleEffect(x: outgoing ? -1 : 1, y: 1)
                             }
+                    }
+                }
+                .contextMenu {
+                    if let onRecall {
+                        Button("撤回", systemImage: "arrow.uturn.backward", role: .destructive) {
+                            onRecall()
                         }
+                    }
                 }
                 if !outgoing { Spacer(minLength: 48) }
             }
@@ -634,6 +881,7 @@ private struct PrivateChatBubble: View {
 private struct PrivateChatComposer: View {
     @Bindable var model: PrivateChatModel
     let peerID: Int64
+    @State private var pickedPhoto: PhotosPickerItem?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -641,10 +889,19 @@ private struct PrivateChatComposer: View {
                 Text(error).font(.caption).foregroundStyle(.red)
             }
             HStack(alignment: .bottom, spacing: 4) {
+                PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                    Image(systemName: "photo")
+                        .font(.system(size: 20))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 40, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(model.isSending)
+                .accessibilityLabel("发送图片")
                 TextField("输入消息", text: $model.draft, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1...5)
-                    .padding(.leading, 16)
                     .padding(.vertical, 11)
                 if model.isSending {
                     ProgressView().frame(width: 44, height: 44)
@@ -662,8 +919,17 @@ private struct PrivateChatComposer: View {
                     .accessibilityLabel("发送")
                 }
             }
+            .padding(.leading, 4)
             .padding(.trailing, 4)
             .glassEffect(.regular, in: .rect(cornerRadius: 23))
+            .onChange(of: pickedPhoto) { _, item in
+                guard let item else { return }
+                pickedPhoto = nil
+                Task {
+                    guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+                    model.sendImage(data: data, fileName: "image.jpg", peerID: peerID)
+                }
+            }
         }
     }
 }
