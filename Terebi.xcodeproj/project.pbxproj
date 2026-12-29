@@ -16,6 +16,7 @@
 		047FF157B7A4869A758CBC65 /* PlayerSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B9A87A474A005C7FE1F472E /* PlayerSettings.swift */; };
 		06A8D0FA405F4E8A23EA532C /* SocialFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB638694D9B85EB0291ED8F6 /* SocialFeatureTests.swift */; };
 		085A5F14F9D613099737D079 /* PrivateMessagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86ECDDD78077095FE0A99D58 /* PrivateMessagesView.swift */; };
+		66C3FB9E0ECFFFBEE5E1A8DB /* AccountEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5389376DED1ECA9A068B6102 /* AccountEditView.swift */; };
 		0CF58B2B3AB6FCCB1AB68A37 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DEAD171F14D5F2C836CD866 /* ProfileView.swift */; };
 		0FBDEF0F0619637C08174186 /* QueryEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1554C0DD03E689DAB4C1C082 /* QueryEncoder.swift */; };
 		1178B8478AA1F638163C6518 /* DownloadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF681478E167A3431DADCCBB /* DownloadsView.swift */; };
@@ -196,6 +197,7 @@
 		6B87229DB833001DBA1BC4AC /* BiliAPI+PlayerExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BiliAPI+PlayerExtras.swift"; sourceTree = "<group>"; };
 		6C88E1A81AB0A1754B5E7A50 /* OfflinePlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflinePlayerView.swift; sourceTree = "<group>"; };
 		6D2F2598F50A8AB262E4A296 /* PlaybackCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackCoordinator.swift; sourceTree = "<group>"; };
+		5389376DED1ECA9A068B6102 /* AccountEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountEditView.swift; sourceTree = "<group>"; };
 		6DEAD171F14D5F2C836CD866 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		6FA4355A62B16D9A7FE77FFD /* SharedLinksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedLinksView.swift; sourceTree = "<group>"; };
 		714246B281D2871FD4E14981 /* PlaybackBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackBuilder.swift; sourceTree = "<group>"; };
@@ -501,6 +503,7 @@
 				1B71A1F8A576F62CC2F7669D /* LoginViewModel.swift */,
 				A1080008F000400080000000 /* NotificationsView.swift */,
 				6DEAD171F14D5F2C836CD866 /* ProfileView.swift */,
+				5389376DED1ECA9A068B6102 /* AccountEditView.swift */,
 				98957A934BC494E36BB20781 /* SettingsView.swift */,
 				4A7091D786D00A4208EADFC3 /* UserProfileView.swift */,
 				B82D80966115304A1E6E4758 /* WatchLaterView.swift */,
@@ -840,6 +843,7 @@
 				240576EA8E3C78C7C7511B4A /* PlayerViewModel.swift in Sources */,
 				836AB982587152172051C4B0 /* PopularView.swift in Sources */,
 				0CF58B2B3AB6FCCB1AB68A37 /* ProfileView.swift in Sources */,
+				66C3FB9E0ECFFFBEE5E1A8DB /* AccountEditView.swift in Sources */,
 				BE554D9224C7B2B2218C83D8 /* QRCodeRenderer.swift in Sources */,
 				46525658FCEF4A8272F771C7 /* QualityOption.swift in Sources */,
 				0FBDEF0F0619637C08174186 /* QueryEncoder.swift in Sources */,

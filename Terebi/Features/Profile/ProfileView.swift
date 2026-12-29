@@ -689,6 +689,26 @@ private struct ProfileManageSection: View {
 
                 Divider().padding(.leading, 62)
 
+                if profile != nil {
+                    NavigationLink {
+                        AccountEditView()
+                    } label: {
+                        ProfileManageRow(title: "编辑资料", trailing: nil, icon: "person.text.rectangle", tint: Color.biliPink)
+                    }
+                    .buttonStyle(.plain)
+
+                    Divider().padding(.leading, 62)
+
+                    NavigationLink {
+                        SpacePrivacyView()
+                    } label: {
+                        ProfileManageRow(title: "空间隐私", trailing: nil, icon: "lock.shield", tint: .teal)
+                    }
+                    .buttonStyle(.plain)
+
+                    Divider().padding(.leading, 62)
+                }
+
                 NavigationLink {
                     DownloadsView()
                 } label: {
