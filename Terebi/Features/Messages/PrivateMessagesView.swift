@@ -13,18 +13,59 @@ final class PrivateConversationsModel {
     private(set) var error: String?
     private(set) var pinnedIDs: Set<Int64> = []
     private(set) var mutedIDs: Set<Int64> = []
+    private(set) var updatingPeerIDs: Set<Int64> = []
     var toastMessage: String?
     private var cursor: Int64?
     private var generation = UUID()
+    private var persistedMid: Int64?
+    private var markingReadIDs: Set<Int64> = []
+
+    private func stateKey(_ name: String, mid: Int64) -> String {
+        "privateMessages.\(name).\(mid)"
+    }
+
+    private func loadPersistedFlags(for mid: Int64?) {
+        guard let mid else {
+            pinnedIDs = []
+            mutedIDs = []
+            return
+        }
+        let defaults = UserDefaults.standard
+        let pinned = defaults.array(forKey: stateKey("pinned", mid: mid)) as? [NSNumber] ?? []
+        let muted = defaults.array(forKey: stateKey("muted", mid: mid)) as? [NSNumber] ?? []
+        pinnedIDs = Set(pinned.map(\.int64Value))
+        mutedIDs = Set(muted.map(\.int64Value))
+    }
+
+    private func savePersistedFlags(for mid: Int64?) {
+        let resolvedMid: Int64?
+        if let mid {
+            resolvedMid = mid
+        } else if AuthStore.shared.isLoggedIn, let loaded = AuthStore.shared.profile?.mid {
+            persistedMid = loaded
+            resolvedMid = loaded
+        } else {
+            return
+        }
+        guard let targetMid = resolvedMid else { return }
+        let defaults = UserDefaults.standard
+        defaults.set(Array(pinnedIDs), forKey: stateKey("pinned", mid: targetMid))
+        defaults.set(Array(mutedIDs), forKey: stateKey("muted", mid: targetMid))
+    }
 
     func load(reset: Bool) async {
         guard reset || (!isRefreshing && !isLoading && hasMore) else { return }
         if reset {
             generation = UUID()
             isRefreshing = false
-            if accountID != AuthStore.shared.sessionID {
-                pinnedIDs = []
-                mutedIDs = []
+            let currentMid = AuthStore.shared.isLoggedIn ? AuthStore.shared.profile?.mid : nil
+            if accountID != AuthStore.shared.sessionID || persistedMid != currentMid {
+                if currentMid == nil, let previousMid = persistedMid {
+                    UserDefaults.standard.removeObject(forKey: stateKey("pinned", mid: previousMid))
+                    UserDefaults.standard.removeObject(forKey: stateKey("muted", mid: previousMid))
+                }
+                persistedMid = currentMid
+                loadPersistedFlags(for: currentMid)
             }
             accountID = AuthStore.shared.sessionID
             items = []
@@ -90,6 +131,8 @@ final class PrivateConversationsModel {
     }
 
     func togglePinned(peerID: Int64) async {
+        guard accountID == AuthStore.shared.sessionID, updatingPeerIDs.insert(peerID).inserted else { return }
+        defer { updatingPeerIDs.remove(peerID) }
         let next = !pinnedIDs.contains(peerID)
         do {
             let account = try SocialAccountContext.capture()
@@ -98,6 +141,7 @@ final class PrivateConversationsModel {
             try account.validate()
             guard accountID == AuthStore.shared.sessionID else { return }
             if next { pinnedIDs.insert(peerID) } else { pinnedIDs.remove(peerID) }
+            savePersistedFlags(for: persistedMid)
             toastMessage = next ? "已置顶" : "已取消置顶"
         } catch {
             guard accountID == AuthStore.shared.sessionID, !Task.isCancelled else { return }
@@ -106,6 +150,8 @@ final class PrivateConversationsModel {
     }
 
     func toggleDoNotDisturb(peerID: Int64) async {
+        guard accountID == AuthStore.shared.sessionID, updatingPeerIDs.insert(peerID).inserted else { return }
+        defer { updatingPeerIDs.remove(peerID) }
         let next = !mutedIDs.contains(peerID)
         do {
             let account = try SocialAccountContext.capture()
@@ -114,6 +160,7 @@ final class PrivateConversationsModel {
             try account.validate()
             guard accountID == AuthStore.shared.sessionID else { return }
             if next { mutedIDs.insert(peerID) } else { mutedIDs.remove(peerID) }
+            savePersistedFlags(for: persistedMid)
             toastMessage = next ? "已开启免打扰" : "已关闭免打扰"
         } catch {
             guard accountID == AuthStore.shared.sessionID, !Task.isCancelled else { return }
@@ -122,6 +169,8 @@ final class PrivateConversationsModel {
     }
 
     func removeSession(peerID: Int64) async {
+        guard accountID == AuthStore.shared.sessionID, updatingPeerIDs.insert(peerID).inserted else { return }
+        defer { updatingPeerIDs.remove(peerID) }
         do {
             let account = try SocialAccountContext.capture()
             guard account.sessionID == accountID else { throw CancellationError() }
@@ -131,6 +180,7 @@ final class PrivateConversationsModel {
             items.removeAll { $0.id == peerID }
             pinnedIDs.remove(peerID)
             mutedIDs.remove(peerID)
+            savePersistedFlags(for: persistedMid)
             toastMessage = "已删除会话"
             await refreshLatest()
         } catch {
@@ -140,20 +190,31 @@ final class PrivateConversationsModel {
     }
 
     func markReadIfNeeded(_ item: PrivateConversation) {
-        guard item.unread > 0, accountID == AuthStore.shared.sessionID else { return }
+        guard item.unread > 0,
+              accountID == AuthStore.shared.sessionID,
+              markingReadIDs.insert(item.id).inserted else { return }
         let expectedAccountID = accountID
+        let peerID = item.id
         Task {
+            defer { markingReadIDs.remove(peerID) }
             do {
                 let account = try SocialAccountContext.capture()
                 guard account.sessionID == expectedAccountID else { return }
-                let page = try await BiliAPI.privateMessages(peerID: item.id, account: account)
+                let page = try await BiliAPI.privateMessages(peerID: peerID, account: account)
                 try account.validate()
                 let ackSeqno = page.items.map(\.sequence).max() ?? 0
                 guard ackSeqno > 0 else { return }
-                try await BiliAPI.markPrivateSessionRead(peerID: item.id, ackSeqno: ackSeqno, account: account)
+                try await BiliAPI.markPrivateSessionRead(peerID: peerID, ackSeqno: ackSeqno, account: account)
                 try account.validate()
                 await refreshLatest()
-            } catch {}
+            } catch is CancellationError {
+                return
+            } catch {
+                guard (error as? URLError)?.code != .cancelled,
+                      expectedAccountID == AuthStore.shared.sessionID,
+                      !Task.isCancelled else { return }
+                self.error = error.localizedDescription
+            }
         }
     }
 
@@ -307,6 +368,10 @@ final class PrivateChatModel {
         }
     }
 
+    func reportSendError(_ message: String) {
+        sendError = message
+    }
+
     func sendImage(data: Data, fileName: String, peerID: Int64) {
         guard !isSending else { return }
         let account: SocialAccountContext
@@ -320,10 +385,10 @@ final class PrivateChatModel {
         sendError = nil
         sendTask = Task {
             var didSend = false
-            defer {
-                if sendGeneration == sendID { isSending = false }
-            }
             do {
+                defer {
+                    if sendGeneration == sendID { isSending = false }
+                }
                 let prepared = try await Task.detached(priority: .userInitiated) {
                     try DynamicPhotoProcessor.prepare(data)
                 }.value
@@ -342,7 +407,6 @@ final class PrivateChatModel {
                 guard sendGeneration == sendID, accountID == account.sessionID, accountID == AuthStore.shared.sessionID, !Task.isCancelled else { return }
                 sendError = error.localizedDescription
             }
-            if sendGeneration == sendID { isSending = false }
             if didSend {
                 await refreshLatest(peerID: peerID)
             }
@@ -415,6 +479,7 @@ struct PrivateMessagesView: View {
     @State private var isClearingUnread = false
 
     var body: some View {
+        @Bindable var model = model
         List {
             if !auth.isLoggedIn {
                 ContentUnavailableView("请先登录", systemImage: "person.crop.circle")
@@ -422,6 +487,7 @@ struct PrivateMessagesView: View {
                 ForEach(model.items) { item in
                     let isPinned = model.pinnedIDs.contains(item.id)
                     let isMuted = model.mutedIDs.contains(item.id)
+                    let isUpdating = model.updatingPeerIDs.contains(item.id)
                     PrivateConversationRow(
                         item: item,
                         sessionID: auth.sessionID,
@@ -435,25 +501,31 @@ struct PrivateMessagesView: View {
                         Button("删除", role: .destructive) {
                             pendingDeletePeer = item
                         }
+                        .disabled(isUpdating)
                         Button(isMuted ? "取消免打扰" : "免打扰") {
                             Task { await model.toggleDoNotDisturb(peerID: item.id) }
                         }
                         .tint(.orange)
+                        .disabled(isUpdating)
                         Button(isPinned ? "取消置顶" : "置顶") {
                             Task { await model.togglePinned(peerID: item.id) }
                         }
                         .tint(.blue)
+                        .disabled(isUpdating)
                     }
                     .contextMenu {
                         Button(isPinned ? "取消置顶" : "置顶", systemImage: isPinned ? "pin.slash" : "pin") {
                             Task { await model.togglePinned(peerID: item.id) }
                         }
+                        .disabled(isUpdating)
                         Button(isMuted ? "取消免打扰" : "免打扰", systemImage: isMuted ? "bell" : "bell.slash") {
                             Task { await model.toggleDoNotDisturb(peerID: item.id) }
                         }
+                        .disabled(isUpdating)
                         Button("删除会话", systemImage: "trash", role: .destructive) {
                             pendingDeletePeer = item
                         }
+                        .disabled(isUpdating)
                     }
                 }
                 if let error = model.error {
@@ -509,7 +581,7 @@ struct PrivateMessagesView: View {
         } message: { peer in
             Text("确定删除与「\(peer.name)」的会话吗？")
         }
-        .toast(Binding(get: { model.toastMessage }, set: { model.toastMessage = $0 }))
+        .toast($model.toastMessage)
         .navigationDestination(item: $selectedPeer) { destination in
             PrivateChatView(peerID: destination.peerID, displayName: destination.name, faceURL: destination.faceURL)
         }
@@ -926,8 +998,16 @@ private struct PrivateChatComposer: View {
                 guard let item else { return }
                 pickedPhoto = nil
                 Task {
-                    guard let data = try? await item.loadTransferable(type: Data.self) else { return }
-                    model.sendImage(data: data, fileName: "image.jpg", peerID: peerID)
+                    do {
+                        guard let data = try await item.loadTransferable(type: Data.self) else {
+                            model.reportSendError("无法读取所选图片")
+                            return
+                        }
+                        model.sendImage(data: data, fileName: "image.jpg", peerID: peerID)
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                        model.reportSendError(error.localizedDescription)
+                    }
                 }
             }
         }

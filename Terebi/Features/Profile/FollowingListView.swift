@@ -20,6 +20,7 @@ final class FollowingViewModel {
     private(set) var groups: [FollowGroup] = []
     private(set) var selectedGroupID: Int64?
     private(set) var isLoadingGroups = false
+    private(set) var groupLoadError: String?
 
     private var nextPage = 2
     private var hasLoadedOnce = false
@@ -56,12 +57,14 @@ final class FollowingViewModel {
         guard canManageOwnFollowing else {
             groups = []
             selectedGroupID = nil
+            groupLoadError = nil
             return
         }
         let id = UUID()
         let session = AuthStore.shared.sessionID
         groupRequestID = id
         isLoadingGroups = true
+        groupLoadError = nil
         defer {
             if groupRequestID == id { isLoadingGroups = false }
         }
@@ -75,7 +78,20 @@ final class FollowingViewModel {
             }
         } catch {
             guard groupRequestID == id, AuthStore.shared.sessionID == session else { return }
+            if !Task.isCancelled {
+                groupLoadError = error.localizedDescription
+            }
         }
+    }
+
+    func fetchGroupIDs(for user: FollowingUser) async throws -> [Int64] {
+        guard canManageOwnFollowing else {
+            throw APIError.server(code: -403, message: "仅支持管理自己的关注分组")
+        }
+        let session = AuthStore.shared.sessionID
+        let ids = try await BiliAPI.followUserGroupIDs(fid: user.mid)
+        guard AuthStore.shared.sessionID == session else { throw CancellationError() }
+        return ids
     }
 
     func selectGroup(_ tagID: Int64?) async {
@@ -207,7 +223,9 @@ struct FollowingListView: View {
     @State private var unfollowTarget: FollowingUser?
     @State private var showUnfollowConfirm = false
     @State private var showGroupManager = false
-    @State private var assignTarget: FollowingUser?
+    @State private var assignRequest: AssignFollowGroupsRequest?
+    @State private var assignLoadRequestID = UUID()
+    @State private var isLoadingAssignGroups = false
 
     init(mid: Int64, hidesTabBar: Bool = true, kind: RelationListKind = .following) {
         self.hidesTabBar = hidesTabBar
@@ -255,7 +273,7 @@ struct FollowingListView: View {
                             showUnfollowConfirm = true
                         },
                         onRequestAssignGroups: { user in
-                            assignTarget = user
+                            requestAssignGroups(for: user)
                         }
                     )
                 }
@@ -266,8 +284,13 @@ struct FollowingListView: View {
         .toolbar {
             if canUnfollow {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("管理分组") {
-                        showGroupManager = true
+                    if isLoadingAssignGroups {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Button("管理分组") {
+                            showGroupManager = true
+                        }
                     }
                 }
             }
@@ -276,14 +299,14 @@ struct FollowingListView: View {
         .sheet(isPresented: $showGroupManager) {
             FollowGroupManagerSheet(viewModel: viewModel)
         }
-        .sheet(item: $assignTarget) { user in
+        .sheet(item: $assignRequest) { request in
             AssignFollowGroupsSheet(
-                user: user,
+                user: request.user,
                 groups: viewModel.groups.filter { $0.tagid != 0 },
-                initialTagIDs: viewModel.selectedGroupID.flatMap { $0 != 0 ? [$0] : nil } ?? [],
+                initialTagIDs: request.initialTagIDs,
                 onSave: { tagIDs in
-                    try await viewModel.assignGroups(for: user, tagIDs: tagIDs)
-                    toastMessage = "已更新 \(user.uname) 的分组"
+                    try await viewModel.assignGroups(for: request.user, tagIDs: tagIDs)
+                    toastMessage = "已更新 \(request.user.uname) 的分组"
                 }
             )
         }
@@ -321,6 +344,33 @@ struct FollowingListView: View {
             }
         }
     }
+
+    private func requestAssignGroups(for user: FollowingUser) {
+        let id = UUID()
+        assignLoadRequestID = id
+        isLoadingAssignGroups = true
+        Task {
+            defer {
+                if assignLoadRequestID == id { isLoadingAssignGroups = false }
+            }
+            do {
+                let tagIDs = try await viewModel.fetchGroupIDs(for: user)
+                guard assignLoadRequestID == id else { return }
+                assignRequest = AssignFollowGroupsRequest(user: user, initialTagIDs: tagIDs)
+            } catch is CancellationError {
+                return
+            } catch {
+                guard assignLoadRequestID == id, !Task.isCancelled else { return }
+                errorText = error.localizedDescription
+            }
+        }
+    }
+}
+
+private struct AssignFollowGroupsRequest: Identifiable {
+    let user: FollowingUser
+    let initialTagIDs: [Int64]
+    var id: Int64 { user.id }
 }
 
 private struct FollowGroupFilterBar: View {
@@ -391,6 +441,7 @@ private struct FollowGroupManagerSheet: View {
     @State private var isSubmitting = false
     @State private var errorText: String?
     @State private var renameTarget: FollowGroup?
+    @State private var showRenameAlert = false
     @State private var renameDraft = ""
     @State private var deleteTarget: FollowGroup?
     @State private var showDeleteConfirm = false
@@ -419,7 +470,18 @@ private struct FollowGroupManagerSheet: View {
                 }
 
                 Section {
-                    if customGroups.isEmpty {
+                    if let error = viewModel.groupLoadError, viewModel.groups.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(error)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Button("重试") {
+                                Task { await viewModel.loadGroups() }
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    } else if customGroups.isEmpty {
                         Text("暂无自定义分组")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -437,6 +499,7 @@ private struct FollowGroupManagerSheet: View {
                                 Button("重命名") {
                                     renameDraft = group.name
                                     renameTarget = group
+                                    showRenameAlert = true
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
@@ -460,17 +523,15 @@ private struct FollowGroupManagerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
+                        .disabled(isSubmitting)
                 }
             }
+            .interactiveDismissDisabled(isSubmitting)
             .errorAlert($errorText)
-            .alert("重命名分组", isPresented: Binding(
-                get: { renameTarget != nil },
-                set: { if !$0 { renameTarget = nil } }
-            )) {
+            .alert("重命名分组", isPresented: $showRenameAlert, presenting: renameTarget) { target in
                 TextField("分组名称", text: $renameDraft)
                 Button("取消", role: .cancel) { renameTarget = nil }
                 Button("保存") {
-                    guard let target = renameTarget else { return }
                     let name = renameDraft
                     renameTarget = nil
                     Task { await renameGroup(target, name: name) }

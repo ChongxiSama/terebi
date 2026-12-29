@@ -137,20 +137,24 @@ final class AVPlaybackEngine {
                 return
             }
 
-            async let videoIdx = progressive == nil ? proxy.fetchSegmentIndex(for: videoCandidates) : nil
+            async let videoIdxResult = progressive == nil ? proxy.fetchSegmentIndex(for: videoCandidates) : nil
             var remaining = audioTracks[...]
             var selected: PlaybackAudioTrack?
             var aIdx: ISOBMFFIndex?
+            var aCandidateIndex = 0
             while let track = remaining.popFirst() {
                 guard !Task.isCancelled, loadToken == token else { throw CancellationError() }
-                if let index = await proxy.fetchSegmentIndex(for: track.candidates),
-                   track.matches(index.audioSampleEntry) {
+                if let result = await proxy.fetchSegmentIndex(for: track.candidates),
+                   track.matches(result.index.audioSampleEntry) {
                     selected = track
-                    aIdx = index
+                    aIdx = result.index
+                    aCandidateIndex = result.candidateIndex
                     break
                 }
             }
-            let vIdx = await videoIdx
+            let vResult = await videoIdxResult
+            let vIdx = vResult?.index
+            let vCandidateIndex = vResult?.candidateIndex ?? 0
             guard !Task.isCancelled, loadToken == token else { throw CancellationError() }
 
             guard audioTracks.isEmpty || selected != nil else { throw PlaybackError.audioIndexUnavailable }
@@ -161,7 +165,8 @@ final class AVPlaybackEngine {
             let isHDRStream = dolbyVision || vIdx?.videoRange == "HLG" || vIdx?.videoRange == "PQ" ||
                 videoCodecs?.lowercased().hasPrefix("dv") == true
             var rate = frameRate.flatMap(DASHStream.validFrameRate)
-            if isHDRStream, rate == nil, let url = videoCandidates.first {
+            if isHDRStream, rate == nil, videoCandidates.indices.contains(vCandidateIndex) {
+                let url = videoCandidates[vCandidateIndex]
                 let asset = AVURLAsset(url: url, options: [PlaybackBuilder.headersOptionKey: PlaybackBuilder.headers])
                 if let track = try? await asset.loadTracks(withMediaType: .video).first,
                    let fps = try? await track.load(.nominalFrameRate) {
@@ -180,7 +185,9 @@ final class AVPlaybackEngine {
                 audioIndex: aIdx,
                 audioCodec: selected?.codec ?? "mp4a.40.2",
                 audioBandwidth: selected?.bandwidth ?? 0,
-                frameRate: rate
+                frameRate: rate,
+                initialVideoIndex: vCandidateIndex,
+                initialAudioIndex: aCandidateIndex
             )
 
             let localURL = try await proxy.register(descriptor: descriptor)

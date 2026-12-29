@@ -76,6 +76,22 @@ extension BiliAPI {
         try await HTTPClient.shared.get("/x/relation/tags", query: "")
     }
 
+    static func followUserGroupIDs(fid: Int64) async throws -> [Int64] {
+        try requireValidInput(fid > 0, message: "用户ID无效")
+
+        let envelope: BiliResponse<FollowUserGroupMap> = try await HTTPClient.shared.envelope(
+            "/x/relation/tag/user",
+            query: QueryEncoder.encode(["fid": "\(fid)"])
+        )
+        guard envelope.code == 0 else {
+            throw APIError.server(code: envelope.code, message: envelope.message ?? "")
+        }
+        guard let ids = envelope.data?.tagIDs else {
+            return []
+        }
+        return ids
+    }
+
     static func followGroupUsers(
         tagID: Int64,
         page: Int = 1,
@@ -263,5 +279,31 @@ extension BiliAPI {
         }
 
         try await HTTPClient.shared.postVoid("/x/web-interface/appeal/v2/submit", form: form)
+    }
+}
+
+private struct FollowUserGroupMap: Decodable {
+    let tagIDs: [Int64]
+
+    init(from decoder: Decoder) throws {
+        if let keyed = try? decoder.singleValueContainer().decode([String: String].self) {
+            tagIDs = keyed.keys.compactMap(Int64.init).filter { $0 != 0 }.sorted()
+            return
+        }
+        if let array = try? decoder.singleValueContainer().decode([Int64].self) {
+            tagIDs = array.filter { $0 != 0 }.sorted()
+            return
+        }
+        if let container = try? decoder.singleValueContainer(), container.decodeNil() {
+            tagIDs = []
+            return
+        }
+        let empty = try decoder.singleValueContainer().decode([String].self)
+        guard empty.isEmpty else {
+            throw DecodingError.dataCorrupted(
+                .init(codingPath: decoder.codingPath, debugDescription: "Unexpected /x/relation/tag/user payload")
+            )
+        }
+        tagIDs = []
     }
 }

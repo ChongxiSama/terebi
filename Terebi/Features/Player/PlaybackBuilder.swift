@@ -27,12 +27,12 @@ struct PreparedPlayback {
 }
 
 enum PlaybackBuilder {
-    static func mediaURL(_ raw: String, preferHTTPS: Bool = PlayerSettings.preferHTTPS) -> URL? {
-        let value = raw.hasPrefix("//") ? (preferHTTPS ? "https:" : "http:") + raw : raw
+    static func mediaURL(_ raw: String) -> URL? {
+        let value = raw.hasPrefix("//") ? "https:" + raw : raw
         guard var components = URLComponents(string: value),
               let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
               let host = components.host, !host.isEmpty else { return nil }
-        if preferHTTPS, scheme == "http", host != "127.0.0.1" { components.scheme = "https" }
+        if scheme == "http", host != "127.0.0.1" { components.scheme = "https" }
         return components.url
     }
 
@@ -40,11 +40,10 @@ enum PlaybackBuilder {
         base: String,
         backup: [String]?,
         service: VideoCDNService = PlayerSettings.cdnService,
-        customHost: String = PlayerSettings.customCDNHost,
-        preferHTTPS: Bool = PlayerSettings.preferHTTPS
+        customHost: String = PlayerSettings.customCDNHost
     ) -> [URL] {
-        let primary = mediaURL(base, preferHTTPS: preferHTTPS).map { [$0] } ?? []
-        let backups = (backup ?? []).compactMap { mediaURL($0, preferHTTPS: preferHTTPS) }
+        let primary = mediaURL(base).map { [$0] } ?? []
+        let backups = (backup ?? []).compactMap(mediaURL)
         let original = service == .backupUrl ? (backups + primary) : (primary + backups)
         var ordered: [URL] = []
         var seen = Set<URL>()
@@ -56,8 +55,8 @@ enum PlaybackBuilder {
         }
 
         if service.targetHost(customHost: customHost) != nil {
-            for url in original {
-                appendUnique(service.rewrite(url, customHost: customHost, preferHTTPS: preferHTTPS))
+            for url in original where VideoCDNService.canRewriteToMirror(url) {
+                appendUnique(service.rewrite(url, customHost: customHost))
             }
         }
         for url in original {
@@ -99,18 +98,25 @@ enum PlaybackBuilder {
 
     @MainActor
     static func makeItem(from play: PlayURL) async throws -> PreparedPlayback {
-        let segments = (play.durl ?? []).compactMap { segment -> URL? in
-            guard let raw = segment.url, let url = mediaURL(raw) else { return nil }
-            return url
+        let candidateLists = (play.durl ?? []).compactMap { segment -> [URL]? in
+            guard let raw = segment.url else { return nil }
+            let list = candidates(base: raw, backup: segment.backupURL)
+            return list.isEmpty ? nil : list
         }
 
-        guard !segments.isEmpty, segments.count == play.durl?.count else {
+        guard !candidateLists.isEmpty, candidateLists.count == play.durl?.count else {
             throw PlaybackError.noStream
         }
 
-        if segments.count == 1 {
-            let asset = AVURLAsset(url: segments[0], options: [headersOptionKey: headers])
-            return PreparedPlayback(item: AVPlayerItem(asset: asset), qn: play.quality ?? 0)
+        if candidateLists.count == 1 {
+            for url in candidateLists[0] {
+                try Task.checkCancellation()
+                let asset = AVURLAsset(url: url, options: [headersOptionKey: headers])
+                if (try? await asset.loadTracks(withMediaType: .video).first) != nil {
+                    return PreparedPlayback(item: AVPlayerItem(asset: asset), qn: play.quality ?? 0)
+                }
+            }
+            throw PlaybackError.noVideoTrack
         }
 
         let composition = AVMutableComposition()
@@ -126,28 +132,35 @@ enum PlaybackBuilder {
         var cursor = CMTime.zero
         var inserted = false
 
-        for url in segments {
-            let asset = AVURLAsset(url: url, options: [headersOptionKey: headers])
-            guard let duration = try? await asset.load(.duration),
-                  let sourceVideo = try? await asset.loadTracks(withMediaType: .video).first
-            else { throw PlaybackError.noVideoTrack }
+        for urls in candidateLists {
+            var loaded: (asset: AVURLAsset, duration: CMTime, video: AVAssetTrack)?
+            for url in urls {
+                try Task.checkCancellation()
+                let asset = AVURLAsset(url: url, options: [headersOptionKey: headers])
+                if let duration = try? await asset.load(.duration),
+                   let sourceVideo = try? await asset.loadTracks(withMediaType: .video).first {
+                    loaded = (asset, duration, sourceVideo)
+                    break
+                }
+            }
+            guard let loaded else { throw PlaybackError.noVideoTrack }
 
             try videoTrack?.insertTimeRange(
-                CMTimeRange(start: .zero, duration: duration),
-                of: sourceVideo,
+                CMTimeRange(start: .zero, duration: loaded.duration),
+                of: loaded.video,
                 at: cursor
             )
-            if let sourceAudio = try? await asset.loadTracks(withMediaType: .audio).first {
+            if let sourceAudio = try? await loaded.asset.loadTracks(withMediaType: .audio).first {
                 try audioTrack?.insertTimeRange(
-                    CMTimeRange(start: .zero, duration: duration),
+                    CMTimeRange(start: .zero, duration: loaded.duration),
                     of: sourceAudio,
                     at: cursor
                 )
             }
-            if let transform = try? await sourceVideo.load(.preferredTransform) {
+            if let transform = try? await loaded.video.load(.preferredTransform) {
                 videoTrack?.preferredTransform = transform
             }
-            cursor = CMTimeAdd(cursor, duration)
+            cursor = CMTimeAdd(cursor, loaded.duration)
             inserted = true
         }
 

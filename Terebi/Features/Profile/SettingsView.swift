@@ -5,7 +5,6 @@ struct SettingsView: View {
     @AppStorage(PlayerSettings.recommendFeedModeKey) private var recommendFeedModeRaw = RecommendFeedMode.web.rawValue
     @AppStorage(PlayerSettings.qnKey) private var preferredQn = 0
     @AppStorage(PlayerSettings.cdnServiceKey) private var cdnServiceRaw = VideoCDNService.baseUrl.rawValue
-    @AppStorage(PlayerSettings.preferHTTPSKey) private var preferHTTPS = true
     @AppStorage(PlayerSettings.danmakuEnabledKey) private var danmakuEnabled = true
     @AppStorage(PlayerSettings.incognitoModeKey) private var isIncognitoMode = false
     @State private var danmakuStore = DanmakuSettingsStore.shared
@@ -17,8 +16,7 @@ struct SettingsView: View {
     }
 
     private var networkSummary: String {
-        let cdn = VideoCDNService.resolved(cdnServiceRaw).shortTitle
-        return preferHTTPS ? "\(cdn) · HTTPS" : "\(cdn) · HTTP"
+        VideoCDNService.resolved(cdnServiceRaw).shortTitle
     }
 
     private var danmakuSummary: String {
@@ -210,7 +208,6 @@ private struct ThemeSettingsView: View {
 private struct NetworkSettingsView: View {
     let hidesTabBar: Bool
     @AppStorage(PlayerSettings.cdnServiceKey) private var cdnServiceRaw = VideoCDNService.baseUrl.rawValue
-    @AppStorage(PlayerSettings.preferHTTPSKey) private var preferHTTPS = true
 
     var body: some View {
         Form {
@@ -223,12 +220,10 @@ private struct NetworkSettingsView: View {
                 } label: {
                     LabeledContent("CDN 线路", value: VideoCDNService.resolved(cdnServiceRaw).shortTitle)
                 }
-
-                Toggle("默认启用 HTTPS", isOn: $preferHTTPS)
             } header: {
                 Text("视频流线路")
             } footer: {
-                Text("切换 CDN 线路或 HTTPS 设置会在下次播放或切换清晰度时生效，优先使用所选线路并在失败时自动回退。")
+                Text("切换 CDN 线路会在下次播放或切换清晰度时生效，优先使用所选线路并在失败时自动回退。")
             }
         }
         .navigationTitle("网络与线路")
@@ -319,7 +314,6 @@ private struct CDNServicePickerView: View {
     @Binding var selectedRaw: String
     let hidesTabBar: Bool
     @AppStorage(PlayerSettings.customCDNHostKey) private var customCDNHost = ""
-    @AppStorage(PlayerSettings.preferHTTPSKey) private var preferHTTPS = true
     @State private var probeResults: [VideoCDNService: CDNProbeResult] = [:]
     @State private var isProbing = false
     @State private var probeTask: Task<Void, Never>?
@@ -423,6 +417,9 @@ private struct CDNServicePickerView: View {
                 .disabled(isProbing)
             }
         }
+        .onChange(of: customCDNHost) { _, _ in
+            probeResults.removeValue(forKey: .custom)
+        }
         .onDisappear {
             probeTask?.cancel()
         }
@@ -450,9 +447,9 @@ private struct CDNServicePickerView: View {
 
     private func startProbe() {
         probeTask?.cancel()
-        let useHTTPS = preferHTTPS
+        let probedCustomHost = customCDNHost
         let targets: [(VideoCDNService, String)] = VideoCDNService.allCases.compactMap { service in
-            guard let host = service.targetHost(customHost: customCDNHost) else { return nil }
+            guard let host = service.targetHost(customHost: probedCustomHost) else { return nil }
             return (service, host)
         }
         guard !targets.isEmpty else { return }
@@ -464,12 +461,13 @@ private struct CDNServicePickerView: View {
             await withTaskGroup(of: (VideoCDNService, Int?).self) { group in
                 for (service, host) in targets {
                     group.addTask {
-                        let ms = await VideoCDNService.probeLatency(host: host, preferHTTPS: useHTTPS)
+                        let ms = await VideoCDNService.probeLatency(host: host)
                         return (service, ms)
                     }
                 }
                 for await (service, ms) in group {
                     if Task.isCancelled { break }
+                    if service == .custom, customCDNHost != probedCustomHost { continue }
                     if let ms {
                         probeResults[service] = .latency(ms)
                     } else {
@@ -840,6 +838,16 @@ private struct StorageSettingsView: View {
 
 private struct AboutSettingsView: View {
     let hidesTabBar: Bool
+    @State private var updateChecker = UpdateChecker.shared
+
+    private var updateStatusText: String? {
+        switch updateChecker.status {
+        case .idle, .checking: nil
+        case .upToDate: "已是最新"
+        case .available(let info): "发现 \(info.version)"
+        case .failed(let message): message
+        }
+    }
 
     private static let repositoryURL = URL(string: "https://github.com/ChongxiSama/terebi")
     private static let releasesURL = URL(string: "https://github.com/ChongxiSama/terebi/releases")
@@ -916,6 +924,30 @@ private struct AboutSettingsView: View {
                     }
                     .foregroundStyle(.primary)
                 }
+
+                Button {
+                    Task { await updateChecker.check(manual: true) }
+                } label: {
+                    LabeledContent {
+                        if updateChecker.status == .checking {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else if let text = updateStatusText {
+                            Text(text)
+                                .font(.footnote)
+                                .foregroundStyle(
+                                    {
+                                        if case .available = updateChecker.status { return Color.biliPink }
+                                        return Color.secondary
+                                    }()
+                                )
+                        }
+                    } label: {
+                        Label("检查更新", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                }
+                .disabled(updateChecker.status == .checking)
+                .foregroundStyle(.primary)
 
                 if let url = Self.releasesURL {
                     Link(destination: url) {

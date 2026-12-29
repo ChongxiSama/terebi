@@ -15,6 +15,7 @@ struct AccountEditView: View {
     @State private var isLoading = true
     @State private var isSaving = false
     @State private var isUploadingAvatar = false
+    @State private var profileRequestID = UUID()
     @State private var loadError: String?
     @State private var toastMessage: String?
 
@@ -32,10 +33,38 @@ struct AccountEditView: View {
     }
 
     private var canSave: Bool {
-        hasChanges
-            && !isSaving
-            && !uname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && usersign.trimmingCharacters(in: .whitespacesAndNewlines).count <= Self.maxSignLength
+        guard let original = originalProfile,
+              hasChanges,
+              !isSaving else { return false }
+        let trimmedName = uname.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSign = usersign.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedBirthday = birthday.trimmingCharacters(in: .whitespacesAndNewlines)
+        let birthdayValid = trimmedBirthday.isEmpty
+            || trimmedBirthday == original.birthday
+            || Self.isValidBirthday(trimmedBirthday)
+        return !trimmedName.isEmpty
+            && trimmedSign.count <= Self.maxSignLength
+            && birthdayValid
+    }
+
+    private static func isValidBirthday(_ value: String) -> Bool {
+        let parts = value.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3,
+              parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              (1900...2100).contains(year), (1...12).contains(month), (1...31).contains(day)
+        else {
+            return false
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        var components = DateComponents()
+        components.year = year
+        components.month = month
+        components.day = day
+        guard let date = calendar.date(from: components) else { return false }
+        let resolved = calendar.dateComponents([.year, .month, .day], from: date)
+        return resolved.year == year && resolved.month == month && resolved.day == day
     }
 
     var body: some View {
@@ -142,24 +171,35 @@ struct AccountEditView: View {
     }
 
     private func loadProfile() async {
+        let id = UUID()
+        let session = auth.sessionID
+        profileRequestID = id
         if originalProfile == nil {
             isLoading = true
         }
         loadError = nil
+        defer {
+            if profileRequestID == id { isLoading = false }
+        }
         do {
             let profile = try await BiliAPI.accountProfile()
+            guard profileRequestID == id, auth.sessionID == session, !Task.isCancelled else { return }
+            if originalProfile != nil && hasChanges {
+                toastMessage = "当前有未保存修改，已保留本地输入"
+                return
+            }
             originalProfile = profile
             uname = profile.uname
             usersign = profile.sign
             sex = UserSex(rawValue: profile.sex) ?? .secret
             birthday = profile.birthday
         } catch {
+            guard profileRequestID == id, auth.sessionID == session, !Task.isCancelled else { return }
             loadError = error.localizedDescription
             if originalProfile != nil {
                 toastMessage = error.localizedDescription
             }
         }
-        isLoading = false
     }
 
     private func saveProfile() async {
@@ -219,15 +259,22 @@ struct AccountEditView: View {
     }
 
     private func uploadAvatar(image: UIImage, data: Data) async {
+        guard !isUploadingAvatar else { return }
+        let session = auth.sessionID
         isUploadingAvatar = true
         previewAvatar = image
         defer { isUploadingAvatar = false }
 
         do {
             try await BiliAPI.updateAvatar(imageData: data, fileName: "avatar.jpg")
+            guard auth.sessionID == session else {
+                previewAvatar = nil
+                return
+            }
             toastMessage = "头像已更新"
             await auth.refreshProfile()
         } catch {
+            guard auth.sessionID == session else { return }
             previewAvatar = nil
             toastMessage = error.localizedDescription
         }
@@ -765,10 +812,12 @@ private extension SpacePrivacyField {
 }
 
 struct CoinExpView: View {
+    @Environment(AuthStore.self) private var auth
     @State private var reward: DailyExpReward?
     @State private var coinBalance: Double?
     @State private var coinLogs: [CoinLogEntry] = []
     @State private var isLoading = true
+    @State private var loadRequestID = UUID()
     @State private var loadError: String?
     @State private var toastMessage: String?
 
@@ -808,31 +857,46 @@ struct CoinExpView: View {
     }
 
     private func loadData() async {
+        let id = UUID()
+        let session = auth.sessionID
+        loadRequestID = id
         if reward == nil && coinBalance == nil && coinLogs.isEmpty {
             isLoading = true
         }
         loadError = nil
+        defer {
+            if loadRequestID == id { isLoading = false }
+        }
 
         async let rewardTask = BiliAPI.dailyExpReward()
         async let balanceTask = BiliAPI.coinBalance()
         async let logTask = BiliAPI.coinLog()
 
+        var nextReward: DailyExpReward?
+        var nextBalance: Double?
+        var nextLogs: [CoinLogEntry]?
         var errors: [String] = []
         do {
-            reward = try await rewardTask
+            nextReward = try await rewardTask
         } catch {
             errors.append(error.localizedDescription)
         }
         do {
-            coinBalance = try await balanceTask
+            nextBalance = try await balanceTask
         } catch {
             errors.append(error.localizedDescription)
         }
         do {
-            coinLogs = try await logTask
+            nextLogs = try await logTask
         } catch {
             errors.append(error.localizedDescription)
         }
+
+        guard loadRequestID == id, auth.sessionID == session, !Task.isCancelled else { return }
+
+        if let nextReward { reward = nextReward }
+        if let nextBalance { coinBalance = nextBalance }
+        if let nextLogs { coinLogs = nextLogs }
 
         if let firstError = errors.first {
             loadError = firstError
@@ -840,7 +904,6 @@ struct CoinExpView: View {
                 toastMessage = firstError
             }
         }
-        isLoading = false
     }
 }
 

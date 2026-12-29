@@ -78,6 +78,7 @@
 		B1090009F000400080000000 /* BiliAPI+Messages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1090009F000400080000000 /* BiliAPI+Messages.swift */; };
 		B8FECBBCDD20DC1E62F28FBA /* SearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE5F474981A7C414128FC06E /* SearchViewModel.swift */; };
 		BE554D9224C7B2B2218C83D8 /* QRCodeRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF5BBEFA04C5D5E43DFA3AB /* QRCodeRenderer.swift */; };
+		A9F2C101E000400080000001 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9F2C101E000400080000002 /* UpdateChecker.swift */; };
 		C02FE2042F51CFB2EDCE559A /* AVPlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1008CA3D97C84AD56EDA0C70 /* AVPlaybackEngine.swift */; };
 		C2C1FA8733F621A793533C43 /* VideoDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A85B3C2E1F8F2156B8B2FF /* VideoDetail.swift */; };
 		C2CE2482D9CDBF4387091093 /* Favorite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2813B14FB0316F7718B7F5CE /* Favorite.swift */; };
@@ -242,6 +243,7 @@
 		C8B2B65E2F330625E6A9A999 /* QualityOption.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QualityOption.swift; sourceTree = "<group>"; };
 		CC5F857A1ED55AAFF3D288BD /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		CDF5BBEFA04C5D5E43DFA3AB /* QRCodeRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeRenderer.swift; sourceTree = "<group>"; };
+		A9F2C101E000400080000002 /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		CE5F474981A7C414128FC06E /* SearchViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchViewModel.swift; sourceTree = "<group>"; };
 		CEE4BE66CFB2651BFC258AE9 /* PassportClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassportClient.swift; sourceTree = "<group>"; };
 		D359D4E4BDBC08B29AE50FAB /* PlayURL.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayURL.swift; sourceTree = "<group>"; };
@@ -486,6 +488,7 @@
 				3B9A87A474A005C7FE1F472E /* PlayerSettings.swift */,
 				F7576C7B2CAB3A4A0BD99DA6 /* AppTheme.swift */,
 				CDF5BBEFA04C5D5E43DFA3AB /* QRCodeRenderer.swift */,
+				A9F2C101E000400080000002 /* UpdateChecker.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -845,6 +848,7 @@
 				0CF58B2B3AB6FCCB1AB68A37 /* ProfileView.swift in Sources */,
 				66C3FB9E0ECFFFBEE5E1A8DB /* AccountEditView.swift in Sources */,
 				BE554D9224C7B2B2218C83D8 /* QRCodeRenderer.swift in Sources */,
+				A9F2C101E000400080000001 /* UpdateChecker.swift in Sources */,
 				46525658FCEF4A8272F771C7 /* QualityOption.swift in Sources */,
 				0FBDEF0F0619637C08174186 /* QueryEncoder.swift in Sources */,
 				F0C28FAECB286976DE474FB8 /* RootView.swift in Sources */,

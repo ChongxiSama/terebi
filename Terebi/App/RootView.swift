@@ -97,6 +97,7 @@ struct RootView: View {
     @State private var playerRouter = PlayerPresentationRouter()
     @State private var showLogin = false
     @State private var coordinator = PlaybackCoordinator.shared
+    @State private var updateChecker = UpdateChecker.shared
     @Namespace private var playerZoomNamespace
 
     var body: some View {
@@ -182,12 +183,35 @@ struct RootView: View {
         } message: {
             Text("Terebi 是完全免费、开源的非官方客户端，没有付费版、高级版或激活码。如果你为此付费或从非官方渠道下载，请留意账号安全并尽快停止使用。请勿在哔哩哔哩平台宣传本项目。")
         }
+        .alert(
+            "发现新版本 \(updateChecker.presentedRelease?.version ?? "")",
+            isPresented: $updateChecker.isPresentingAlert,
+            presenting: updateChecker.presentedRelease
+        ) { release in
+            Button("前往下载") {
+                updateChecker.clearPresentation()
+                openURL(release.url)
+            }
+            Button("跳过此版本") {
+                updateChecker.skip(version: release.version)
+            }
+            Button("稍后", role: .cancel) {
+                updateChecker.clearPresentation()
+            }
+        } message: { release in
+            if release.notes.isEmpty {
+                Text("当前版本 \(UpdateChecker.currentVersion)，可前往 GitHub Releases 下载更新。")
+            } else {
+                Text(String(release.notes.prefix(300)))
+            }
+        }
         .task(id: scenePhase) {
             if scenePhase == .active {
                 if !hasSeenWelcomeNotice {
                     showWelcomeNotice = true
                 } else {
                     presentPendingLinks()
+                    await updateChecker.check(manual: false)
                 }
             }
         }

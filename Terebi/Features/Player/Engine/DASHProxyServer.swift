@@ -14,15 +14,21 @@ final class DASHProxyServer: @unchecked Sendable {
         var audioCodec = "mp4a.40.2"
         var audioBandwidth = 0
         var frameRate: Double? = nil
+        var initialVideoIndex = 0
+        var initialAudioIndex = 0
     }
 
     private final class DASHSession {
         let descriptor: StreamDescriptor
-        var activeVideoIndex = 0
-        var activeAudioIndex = 0
+        var activeVideoIndex: Int
+        var activeAudioIndex: Int
 
         init(descriptor: StreamDescriptor) {
             self.descriptor = descriptor
+            self.activeVideoIndex = descriptor.videoCandidates.indices.contains(descriptor.initialVideoIndex)
+                ? descriptor.initialVideoIndex : 0
+            self.activeAudioIndex = descriptor.audioCandidates.indices.contains(descriptor.initialAudioIndex)
+                ? descriptor.initialAudioIndex : 0
         }
     }
 
@@ -356,8 +362,8 @@ final class DASHProxyServer: @unchecked Sendable {
         lock.unlock()
     }
 
-    func fetchSegmentIndex(for candidates: [URL]) async -> ISOBMFFIndex? {
-        for url in candidates {
+    func fetchSegmentIndex(for candidates: [URL]) async -> (index: ISOBMFFIndex, candidateIndex: Int)? {
+        for (idx, url) in candidates.enumerated() {
             guard !Task.isCancelled else { return nil }
             var request = URLRequest(url: url)
             request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
@@ -374,7 +380,7 @@ final class DASHProxyServer: @unchecked Sendable {
                         data.append(byte)
                         if data.count == limit { break }
                     }
-                    if let parsed = ISOBMFFIndex.parse(from: data) { return parsed }
+                    if let parsed = ISOBMFFIndex.parse(from: data) { return (parsed, idx) }
                     if data.count < limit { break }
                 } catch { break }
             }

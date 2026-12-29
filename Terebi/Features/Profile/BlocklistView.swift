@@ -71,7 +71,9 @@ struct BlocklistView: View {
         }
         .sheet(isPresented: $showAddFilterSheet) {
             AddDanmakuFilterSheet { type, filter in
+                let session = auth.sessionID
                 let rule = try await BiliAPI.addDanmakuFilter(type: type, filter: filter)
+                guard auth.sessionID == session else { return }
                 danmakuFilters.removeAll { $0.id == rule.id }
                 danmakuFilters.insert(rule, at: 0)
                 actionHapticTick += 1
@@ -121,12 +123,15 @@ struct BlocklistView: View {
     }
 
     private func deleteDanmakuFilter(_ rule: DanmakuFilterRule) async {
+        let session = auth.sessionID
         do {
             try await BiliAPI.deleteDanmakuFilter(id: rule.id)
+            guard auth.sessionID == session else { return }
             danmakuFilters.removeAll { $0.id == rule.id }
             actionHapticTick += 1
             toastMessage = "已删除屏蔽规则"
         } catch {
+            guard auth.sessionID == session else { return }
             errorText = error.localizedDescription
         }
     }

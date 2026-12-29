@@ -119,26 +119,40 @@ enum VideoCDNService: String, CaseIterable, Identifiable, Sendable {
         return mirrorHost
     }
 
-    func rewrite(_ url: URL, customHost: String = "", preferHTTPS: Bool = PlayerSettings.preferHTTPS) -> URL {
+    static func canRewriteToMirror(_ url: URL) -> Bool {
+        guard url.path.contains("/upgcxcode/"),
+              let host = url.host?.lowercased(),
+              !host.contains("mcdn"),
+              !host.contains("szbdyd.com"),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return false
+        }
+        if let os = components.queryItems?.first(where: { $0.name.lowercased() == "os" })?.value?.lowercased(),
+           os != "upos" {
+            return false
+        }
+        return true
+    }
+
+    func rewrite(_ url: URL, customHost: String = "") -> URL {
         guard let host = targetHost(customHost: customHost),
-              url.path.contains("/upgcxcode/"),
+              Self.canRewriteToMirror(url),
               var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return url
         }
         let currentHostMatches = url.host?.lowercased() == host.lowercased()
-        let desiredScheme = preferHTTPS ? "https" : (components.scheme?.lowercased() ?? "https")
-        if currentHostMatches && components.scheme?.lowercased() == desiredScheme {
+        if currentHostMatches && components.scheme?.lowercased() == "https" && components.port == nil {
             return url
         }
-        components.scheme = desiredScheme
+        components.scheme = "https"
         components.host = host
+        components.port = nil
         return components.url ?? url
     }
 
-    static func probeLatency(host: String, preferHTTPS: Bool = PlayerSettings.preferHTTPS) async -> Int? {
+    static func probeLatency(host: String) async -> Int? {
         guard let normalized = normalizedHost(host) else { return nil }
-        let scheme = preferHTTPS ? "https" : "http"
-        guard let url = URL(string: "\(scheme)://\(normalized)/") else { return nil }
+        guard let url = URL(string: "https://\(normalized)/") else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4.0)
         request.httpMethod = "HEAD"
         request.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
@@ -512,7 +526,6 @@ enum PlayerSettings {
     static let maxQn = 129
     static let cdnServiceKey = "player.cdnService"
     static let customCDNHostKey = "player.customCDNHost"
-    static let preferHTTPSKey = "player.preferHTTPS"
     static let cacheLimitMBKey = "storage.cacheLimitMB"
     static let defaultCacheLimitMB = 512
     static let cacheLimitOptionsMB: [Int] = [128, 256, 512, 1024, 2048]
@@ -554,10 +567,6 @@ enum PlayerSettings {
 
     static var customCDNHost: String {
         UserDefaults.standard.string(forKey: customCDNHostKey) ?? ""
-    }
-
-    static var preferHTTPS: Bool {
-        UserDefaults.standard.object(forKey: preferHTTPSKey) as? Bool ?? true
     }
 
     static var cacheLimitMB: Int {
