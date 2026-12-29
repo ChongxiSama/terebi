@@ -4,6 +4,11 @@ struct BlocklistView: View {
     var hidesTabBar: Bool = true
     @Environment(AuthStore.self) private var auth
     @State private var store = BlocklistStore.shared
+    @State private var danmakuFilters: [DanmakuFilterRule] = []
+    @State private var isLoadingDanmakuFilters = false
+    @State private var danmakuFilterError: String?
+    @State private var filterRequestID = UUID()
+    @State private var showAddFilterSheet = false
     @State private var selectedAuthorMid: Int64?
     @State private var toastMessage: String?
     @State private var errorText: String?
@@ -16,6 +21,9 @@ struct BlocklistView: View {
             lastSyncError: store.lastSyncError,
             blockedUsers: store.blockedUsers,
             mutedAuthors: store.mutedAuthors,
+            danmakuFilters: danmakuFilters,
+            isLoadingDanmakuFilters: isLoadingDanmakuFilters,
+            danmakuFilterError: danmakuFilterError,
             onSelectAuthor: { selectedAuthorMid = $0 },
             onUnblock: { user in
                 Task { await unblock(user) }
@@ -25,8 +33,16 @@ struct BlocklistView: View {
                 actionHapticTick += 1
                 toastMessage = "已恢复推荐 \(author.name)"
             },
+            onAddDanmakuFilter: {
+                showAddFilterSheet = true
+            },
+            onDeleteDanmakuFilter: { rule in
+                Task { await deleteDanmakuFilter(rule) }
+            },
             onRefresh: {
-                await store.syncIfLoggedIn()
+                async let blocklistTask: Void = store.syncIfLoggedIn()
+                async let filtersTask: Void = loadDanmakuFiltersIfLoggedIn()
+                _ = await (blocklistTask, filtersTask)
             }
         )
         .navigationTitle("屏蔽与黑名单")
@@ -34,13 +50,32 @@ struct BlocklistView: View {
         .toolbarVisibility(hidesTabBar ? .hidden : .automatic, for: .tabBar)
         .scrollEdgeEffectStyle(.soft, for: .all)
         .task {
-            await store.syncIfLoggedIn()
+            async let blocklistTask: Void = store.syncIfLoggedIn()
+            async let filtersTask: Void = loadDanmakuFiltersIfLoggedIn()
+            _ = await (blocklistTask, filtersTask)
         }
         .onChange(of: auth.isLoggedIn) { _, loggedIn in
             if loggedIn {
-                Task { await store.syncIfLoggedIn() }
+                Task {
+                    async let blocklistTask: Void = store.syncIfLoggedIn()
+                    async let filtersTask: Void = loadDanmakuFiltersIfLoggedIn()
+                    _ = await (blocklistTask, filtersTask)
+                }
             } else {
                 store.clearSessionOnLogout()
+                filterRequestID = UUID()
+                danmakuFilters = []
+                danmakuFilterError = nil
+                isLoadingDanmakuFilters = false
+            }
+        }
+        .sheet(isPresented: $showAddFilterSheet) {
+            AddDanmakuFilterSheet { type, filter in
+                let rule = try await BiliAPI.addDanmakuFilter(type: type, filter: filter)
+                danmakuFilters.removeAll { $0.id == rule.id }
+                danmakuFilters.insert(rule, at: 0)
+                actionHapticTick += 1
+                toastMessage = "已添加弹幕屏蔽词"
             }
         }
         .navigationDestination(item: $selectedAuthorMid) { mid in
@@ -60,6 +95,41 @@ struct BlocklistView: View {
             errorText = error.localizedDescription
         }
     }
+
+    private func loadDanmakuFiltersIfLoggedIn() async {
+        guard auth.isLoggedIn else {
+            danmakuFilters = []
+            danmakuFilterError = nil
+            return
+        }
+        let id = UUID()
+        let session = auth.sessionID
+        filterRequestID = id
+        isLoadingDanmakuFilters = true
+        danmakuFilterError = nil
+        defer {
+            if filterRequestID == id { isLoadingDanmakuFilters = false }
+        }
+        do {
+            let rules = try await BiliAPI.danmakuFilters()
+            guard filterRequestID == id, auth.sessionID == session else { return }
+            danmakuFilters = rules
+        } catch {
+            guard filterRequestID == id, auth.sessionID == session, !Task.isCancelled else { return }
+            danmakuFilterError = error.localizedDescription
+        }
+    }
+
+    private func deleteDanmakuFilter(_ rule: DanmakuFilterRule) async {
+        do {
+            try await BiliAPI.deleteDanmakuFilter(id: rule.id)
+            danmakuFilters.removeAll { $0.id == rule.id }
+            actionHapticTick += 1
+            toastMessage = "已删除屏蔽规则"
+        } catch {
+            errorText = error.localizedDescription
+        }
+    }
 }
 
 private struct BlocklistContent: View {
@@ -68,32 +138,34 @@ private struct BlocklistContent: View {
     let lastSyncError: String?
     let blockedUsers: [FollowingUser]
     let mutedAuthors: [MutedAuthor]
+    let danmakuFilters: [DanmakuFilterRule]
+    let isLoadingDanmakuFilters: Bool
+    let danmakuFilterError: String?
     let onSelectAuthor: (Int64) -> Void
     let onUnblock: (FollowingUser) -> Void
     let onUnmute: (MutedAuthor) -> Void
+    let onAddDanmakuFilter: () -> Void
+    let onDeleteDanmakuFilter: (DanmakuFilterRule) -> Void
     let onRefresh: () async -> Void
 
     var body: some View {
-        if isSyncing && blockedUsers.isEmpty && mutedAuthors.isEmpty {
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let lastSyncError, blockedUsers.isEmpty && mutedAuthors.isEmpty {
-            ErrorStateView(message: lastSyncError, retry: onRefresh)
-        } else if blockedUsers.isEmpty && mutedAuthors.isEmpty {
+        if !isLoggedIn && mutedAuthors.isEmpty {
             ContentUnavailableView {
                 Label("暂无屏蔽内容", systemImage: "hand.raised")
             } description: {
-                Text(
-                    isLoggedIn
-                        ? "拉黑的账号与不再推荐的 UP 主会显示在这里"
-                        : "不再推荐的 UP 主会显示在这里，登录后可同步账号黑名单"
-                )
+                Text("不再推荐的 UP 主会显示在这里，登录后可同步账号黑名单与云端弹幕屏蔽词")
             }
         } else {
             List {
                 if isLoggedIn {
                     Section {
-                        if blockedUsers.isEmpty {
+                        if isSyncing && blockedUsers.isEmpty {
+                            HStack {
+                                Spacer()
+                                ProgressView()
+                                Spacer()
+                            }
+                        } else if blockedUsers.isEmpty {
                             Text("当前账号黑名单为空")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -120,6 +192,41 @@ private struct BlocklistContent: View {
                             Text("同步失败：\(lastSyncError)")
                         } else {
                             Text("已拉黑的 UP 主不会出现在首页推荐流中，此列表与 B 站账号同步。")
+                        }
+                    }
+
+                    Section {
+                        Button(action: onAddDanmakuFilter) {
+                            Label("添加屏蔽词", systemImage: "plus.circle")
+                        }
+
+                        if isLoadingDanmakuFilters && danmakuFilters.isEmpty {
+                            HStack {
+                                Spacer()
+                                ProgressView()
+                                Spacer()
+                            }
+                        } else if danmakuFilters.isEmpty {
+                            Text("暂无云端弹幕屏蔽词")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(danmakuFilters) { rule in
+                                DanmakuFilterRow(rule: rule)
+                                    .swipeActions(edge: .trailing) {
+                                        Button("删除", role: .destructive) {
+                                            onDeleteDanmakuFilter(rule)
+                                        }
+                                    }
+                            }
+                        }
+                    } header: {
+                        Text("云端弹幕屏蔽词")
+                    } footer: {
+                        if let danmakuFilterError {
+                            Text("同步失败：\(danmakuFilterError)")
+                        } else {
+                            Text("与 B 站账号同步，支持关键词、正则和用户哈希。")
                         }
                     }
                 }
@@ -152,6 +259,118 @@ private struct BlocklistContent: View {
             .refreshable {
                 await onRefresh()
             }
+        }
+    }
+}
+
+private struct DanmakuFilterRow: View {
+    let rule: DanmakuFilterRule
+
+    private var typeTitle: String {
+        switch rule.filterType {
+        case .keyword: "关键词"
+        case .regex: "正则"
+        case .userHash: "用户哈希"
+        case nil: "未知"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(rule.filter)
+                .font(.subheadline)
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+
+            Spacer(minLength: 8)
+
+            Text(typeTitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+        }
+    }
+}
+
+private struct AddDanmakuFilterSheet: View {
+    let onAdd: (DanmakuFilterType, String) async throws -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedType: DanmakuFilterType = .keyword
+    @State private var filterText = ""
+    @State private var isSubmitting = false
+    @State private var errorText: String?
+
+    private var placeholder: String {
+        switch selectedType {
+        case .keyword: "输入要屏蔽的关键词"
+        case .regex: "输入正则表达式"
+        case .userHash: "输入用户哈希"
+        }
+    }
+
+    private var trimmedFilter: String {
+        filterText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("屏蔽类型") {
+                    Picker("类型", selection: $selectedType) {
+                        Text("关键词").tag(DanmakuFilterType.keyword)
+                        Text("正则").tag(DanmakuFilterType.regex)
+                        Text("用户哈希").tag(DanmakuFilterType.userHash)
+                    }
+                    .pickerStyle(.segmented)
+                }
+
+                Section("屏蔽内容") {
+                    TextField(placeholder, text: $filterText)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            Task { await submit() }
+                        }
+                }
+
+                if let errorText {
+                    Section {
+                        Text(errorText)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle("添加弹幕屏蔽词")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("添加") {
+                        Task { await submit() }
+                    }
+                    .disabled(isSubmitting || trimmedFilter.isEmpty)
+                }
+            }
+        }
+    }
+
+    private func submit() async {
+        guard !trimmedFilter.isEmpty, !isSubmitting else { return }
+        isSubmitting = true
+        errorText = nil
+        defer { isSubmitting = false }
+        do {
+            try await onAdd(selectedType, trimmedFilter)
+            dismiss()
+        } catch {
+            errorText = error.localizedDescription
         }
     }
 }
