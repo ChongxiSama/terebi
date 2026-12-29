@@ -919,7 +919,7 @@
 				CODE_SIGN_ENTITLEMENTS = Support/ShareMac.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122902;
+				CURRENT_PROJECT_VERSION = 2026122903;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/TerebiShareMac-Info.plist";
@@ -930,7 +930,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.1;
-				MARKETING_VERSION = 27.0.0;
+				MARKETING_VERSION = 27.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).share.mac";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -951,7 +951,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Support/TerebiMac.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122902;
+				CURRENT_PROJECT_VERSION = 2026122903;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
@@ -965,7 +965,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 27.0.0;
+				MARKETING_VERSION = 27.1.0;
 				PRODUCT_NAME = Terebi;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = YES;
@@ -1042,7 +1042,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Support/TerebiMac.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122902;
+				CURRENT_PROJECT_VERSION = 2026122903;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
@@ -1056,7 +1056,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 27.0.0;
+				MARKETING_VERSION = 27.1.0;
 				PRODUCT_NAME = Terebi;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = YES;
@@ -1073,7 +1073,7 @@
 				CODE_SIGN_ENTITLEMENTS = Support/Share.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122902;
+				CURRENT_PROJECT_VERSION = 2026122903;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/TerebiShareiOS-Info.plist";
@@ -1084,7 +1084,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.1;
-				MARKETING_VERSION = 27.0.0;
+				MARKETING_VERSION = 27.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1104,7 +1104,7 @@
 				CODE_SIGN_ENTITLEMENTS = Support/ShareMac.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122902;
+				CURRENT_PROJECT_VERSION = 2026122903;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/TerebiShareMac-Info.plist";
@@ -1115,7 +1115,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.1;
-				MARKETING_VERSION = 27.0.0;
+				MARKETING_VERSION = 27.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).share.mac";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -1243,7 +1243,7 @@
 				CODE_SIGN_ENTITLEMENTS = Support/Share.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2026122902;
+				CURRENT_PROJECT_VERSION = 2026122903;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/TerebiShareiOS-Info.plist";
@@ -1254,7 +1254,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.1;
-				MARKETING_VERSION = 27.0.0;
+				MARKETING_VERSION = 27.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;

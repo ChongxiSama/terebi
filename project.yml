@@ -32,8 +32,8 @@ targets:
     settings:
       base:
         PRODUCT_NAME: Terebi
-        MARKETING_VERSION: "27.0.0"
-        CURRENT_PROJECT_VERSION: "2026122902"
+        MARKETING_VERSION: "27.1.0"
+        CURRENT_PROJECT_VERSION: "2026122903"
         TARGETED_DEVICE_FAMILY: "1,2,6"
         INFOPLIST_FILE: Support/Info.plist
         GENERATE_INFOPLIST_FILE: NO
@@ -92,8 +92,8 @@ targets:
       base:
         PRODUCT_NAME: "$(TARGET_NAME)"
         PRODUCT_BUNDLE_IDENTIFIER: "$(inherited).share"
-        MARKETING_VERSION: "27.0.0"
-        CURRENT_PROJECT_VERSION: "2026122902"
+        MARKETING_VERSION: "27.1.0"
+        CURRENT_PROJECT_VERSION: "2026122903"
         INFOPLIST_FILE: Support/TerebiShareiOS-Info.plist
         GENERATE_INFOPLIST_FILE: NO
         APPLICATION_EXTENSION_API_ONLY: YES
@@ -118,8 +118,8 @@ targets:
       base:
         PRODUCT_NAME: "$(TARGET_NAME)"
         PRODUCT_BUNDLE_IDENTIFIER: "$(inherited).share.mac"
-        MARKETING_VERSION: "27.0.0"
-        CURRENT_PROJECT_VERSION: "2026122902"
+        MARKETING_VERSION: "27.1.0"
+        CURRENT_PROJECT_VERSION: "2026122903"
         INFOPLIST_FILE: Support/TerebiShareMac-Info.plist
         GENERATE_INFOPLIST_FILE: NO
         APPLICATION_EXTENSION_API_ONLY: YES
