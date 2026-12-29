@@ -27,13 +27,43 @@ struct PreparedPlayback {
 }
 
 enum PlaybackBuilder {
-    static func mediaURL(_ raw: String) -> URL? {
-        let value = raw.hasPrefix("//") ? "https:" + raw : raw
+    static func mediaURL(_ raw: String, preferHTTPS: Bool = PlayerSettings.preferHTTPS) -> URL? {
+        let value = raw.hasPrefix("//") ? (preferHTTPS ? "https:" : "http:") + raw : raw
         guard var components = URLComponents(string: value),
               let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
               let host = components.host, !host.isEmpty else { return nil }
-        if scheme == "http", host != "127.0.0.1" { components.scheme = "https" }
+        if preferHTTPS, scheme == "http", host != "127.0.0.1" { components.scheme = "https" }
         return components.url
+    }
+
+    static func candidates(
+        base: String,
+        backup: [String]?,
+        service: VideoCDNService = PlayerSettings.cdnService,
+        customHost: String = PlayerSettings.customCDNHost,
+        preferHTTPS: Bool = PlayerSettings.preferHTTPS
+    ) -> [URL] {
+        let primary = mediaURL(base, preferHTTPS: preferHTTPS).map { [$0] } ?? []
+        let backups = (backup ?? []).compactMap { mediaURL($0, preferHTTPS: preferHTTPS) }
+        let original = service == .backupUrl ? (backups + primary) : (primary + backups)
+        var ordered: [URL] = []
+        var seen = Set<URL>()
+
+        func appendUnique(_ url: URL) {
+            if seen.insert(url).inserted {
+                ordered.append(url)
+            }
+        }
+
+        if service.targetHost(customHost: customHost) != nil {
+            for url in original {
+                appendUnique(service.rewrite(url, customHost: customHost, preferHTTPS: preferHTTPS))
+            }
+        }
+        for url in original {
+            appendUnique(url)
+        }
+        return ordered
     }
 
     static let headersOptionKey = "AVURLAssetHTTPHeaderFieldsKey"
@@ -180,7 +210,7 @@ extension DASHEntity {
                 }
             default: continue
             }
-            let urls = ([stream.baseURL] + (stream.backupURL ?? [])).compactMap(PlaybackBuilder.mediaURL)
+            let urls = PlaybackBuilder.candidates(base: stream.baseURL, backup: stream.backupURL)
             let bandwidth = max(0, stream.bandwidth ?? 0)
             guard !urls.isEmpty, bandwidth > (best[quality]?.bandwidth ?? -1) else { continue }
             best[quality] = PlaybackAudioTrack(quality: quality, candidates: urls, codec: codec, bandwidth: bandwidth)

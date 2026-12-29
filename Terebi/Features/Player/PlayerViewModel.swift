@@ -1336,8 +1336,7 @@ final class PlayerViewModel: Identifiable {
     private func makeSelection(from play: PlayURL, qn: Int?) -> StreamSelection? {
         if let dash = play.dash, !dash.video.isEmpty {
             guard let video = Self.preferredVideo(in: dash.video, qn: qn) else { return nil }
-            let videoCandidates = ([video.baseURL] + (video.backupURL ?? []))
-                .compactMap(PlaybackBuilder.mediaURL)
+            let videoCandidates = PlaybackBuilder.candidates(base: video.baseURL, backup: video.backupURL)
             guard !videoCandidates.isEmpty else { return nil }
 
             guard let audioTracks = try? dash.audioTracks(preferred: preferredAudio) else { return nil }
@@ -1356,8 +1355,7 @@ final class PlayerViewModel: Identifiable {
 
         if let segment = play.durl?.first,
            let raw = segment.url {
-            let candidates = ([raw] + (segment.backupURL ?? []))
-                .compactMap(PlaybackBuilder.mediaURL)
+            let candidates = PlaybackBuilder.candidates(base: raw, backup: segment.backupURL)
             guard !candidates.isEmpty else { return nil }
             return StreamSelection(
                 videoCandidates: candidates,

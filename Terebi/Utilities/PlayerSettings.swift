@@ -22,6 +22,147 @@ enum RecommendFeedMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum VideoCDNService: String, CaseIterable, Identifiable, Sendable {
+    case baseUrl
+    case backupUrl
+    case ali
+    case aliov
+    case cos
+    case cosov
+    case hw
+    case hwov
+    case bd
+    case akamai
+    case custom
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .baseUrl: return "默认（baseUrl）"
+        case .backupUrl: return "备用（backupUrl）"
+        case .ali: return "阿里云（ali）"
+        case .aliov: return "阿里云海外（aliov）"
+        case .cos: return "腾讯云（cos）"
+        case .cosov: return "腾讯云海外（cosov）"
+        case .hw: return "华为云（hw）"
+        case .hwov: return "华为云海外（hwov）"
+        case .bd: return "百度云（bd）"
+        case .akamai: return "Akamai（海外）"
+        case .custom: return "自定义 CDN"
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .baseUrl: return "默认"
+        case .backupUrl: return "备用"
+        case .ali: return "阿里云"
+        case .aliov: return "阿里云海外"
+        case .cos: return "腾讯云"
+        case .cosov: return "腾讯云海外"
+        case .hw: return "华为云"
+        case .hwov: return "华为云海外"
+        case .bd: return "百度云"
+        case .akamai: return "Akamai"
+        case .custom: return "自定义"
+        }
+    }
+
+    var mirrorHost: String? {
+        switch self {
+        case .baseUrl, .backupUrl, .custom: return nil
+        case .ali: return "upos-sz-mirrorali.bilivideo.com"
+        case .aliov: return "upos-sz-mirroraliov.bilivideo.com"
+        case .cos: return "upos-sz-mirrorcos.bilivideo.com"
+        case .cosov: return "upos-sz-mirrorcosov.bilivideo.com"
+        case .hw: return "upos-sz-mirrorhw.bilivideo.com"
+        case .hwov: return "upos-sz-mirrorhwov.bilivideo.com"
+        case .bd: return "upos-sz-mirrorbd.bilivideo.com"
+        case .akamai: return "upos-hz-mirrorakam.akamaized.net"
+        }
+    }
+
+    static func resolved(_ raw: String) -> Self {
+        Self(rawValue: raw) ?? .baseUrl
+    }
+
+    static func normalizedHost(_ raw: String) -> String? {
+        var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return nil }
+        if value.lowercased().hasPrefix("https://") {
+            value = String(value.dropFirst("https://".count))
+        } else if value.lowercased().hasPrefix("http://") {
+            value = String(value.dropFirst("http://".count))
+        }
+        while value.hasSuffix("/") {
+            value.removeLast()
+        }
+        guard !value.isEmpty,
+              !value.contains("/"),
+              !value.contains("?"),
+              !value.contains("#"),
+              !value.contains("@"),
+              !value.contains(where: { $0.isWhitespace || $0.isNewline }) else {
+            return nil
+        }
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = value
+        return components.host
+    }
+
+    func targetHost(customHost: String) -> String? {
+        if self == .custom {
+            return Self.normalizedHost(customHost)
+        }
+        return mirrorHost
+    }
+
+    func rewrite(_ url: URL, customHost: String = "", preferHTTPS: Bool = PlayerSettings.preferHTTPS) -> URL {
+        guard let host = targetHost(customHost: customHost),
+              url.path.contains("/upgcxcode/"),
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url
+        }
+        let currentHostMatches = url.host?.lowercased() == host.lowercased()
+        let desiredScheme = preferHTTPS ? "https" : (components.scheme?.lowercased() ?? "https")
+        if currentHostMatches && components.scheme?.lowercased() == desiredScheme {
+            return url
+        }
+        components.scheme = desiredScheme
+        components.host = host
+        return components.url ?? url
+    }
+
+    static func probeLatency(host: String, preferHTTPS: Bool = PlayerSettings.preferHTTPS) async -> Int? {
+        guard let normalized = normalizedHost(host) else { return nil }
+        let scheme = preferHTTPS ? "https" : "http"
+        guard let url = URL(string: "\(scheme)://\(normalized)/") else { return nil }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4.0)
+        request.httpMethod = "HEAD"
+        request.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 4.0
+        config.timeoutIntervalForResource = 4.0
+        config.httpShouldSetCookies = false
+        config.httpCookieAcceptPolicy = .never
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let start = ContinuousClock.now
+        do {
+            let (_, response) = try await session.data(for: request)
+            guard response is HTTPURLResponse else { return nil }
+            let elapsed = start.duration(to: .now)
+            let ms = Double(elapsed.components.seconds) * 1000.0
+                + Double(elapsed.components.attoseconds) / 1_000_000_000_000_000.0
+            return max(1, Int(ms.rounded()))
+        } catch {
+            return nil
+        }
+    }
+}
+
 struct PreferredQualityOption: Identifiable, Hashable, Sendable {
     let qn: Int
     let title: String
@@ -369,6 +510,12 @@ final class DanmakuSettingsStore {
 enum PlayerSettings {
     static let qnKey = "player.preferredQn"
     static let maxQn = 129
+    static let cdnServiceKey = "player.cdnService"
+    static let customCDNHostKey = "player.customCDNHost"
+    static let preferHTTPSKey = "player.preferHTTPS"
+    static let cacheLimitMBKey = "storage.cacheLimitMB"
+    static let defaultCacheLimitMB = 512
+    static let cacheLimitOptionsMB: [Int] = [128, 256, 512, 1024, 2048]
 
     static let danmakuEnabledKey = "player.danmakuEnabled"
     static let danmakuOpacityKey = "danmaku.opacity"
@@ -399,6 +546,32 @@ enum PlayerSettings {
     static let rememberPlaybackRateKey = "player.rememberPlaybackRate"
     static let endOfPlaybackModeKey = "player.endOfPlaybackMode"
     static let filterCommerceDynamicsKey = "dynamics.filterCommerce"
+
+    static var cdnService: VideoCDNService {
+        let raw = UserDefaults.standard.string(forKey: cdnServiceKey) ?? VideoCDNService.baseUrl.rawValue
+        return VideoCDNService.resolved(raw)
+    }
+
+    static var customCDNHost: String {
+        UserDefaults.standard.string(forKey: customCDNHostKey) ?? ""
+    }
+
+    static var preferHTTPS: Bool {
+        UserDefaults.standard.object(forKey: preferHTTPSKey) as? Bool ?? true
+    }
+
+    static var cacheLimitMB: Int {
+        let value = UserDefaults.standard.object(forKey: cacheLimitMBKey) as? Int ?? defaultCacheLimitMB
+        return cacheLimitOptionsMB.contains(value) ? value : defaultCacheLimitMB
+    }
+
+    static func applyURLCacheLimit(limitMB: Int = cacheLimitMB) {
+        let clamped = cacheLimitOptionsMB.contains(limitMB) ? limitMB : defaultCacheLimitMB
+        let memoryBytes = 64 * 1024 * 1024
+        let diskBytes = clamped * 1024 * 1024
+        URLCache.shared.memoryCapacity = memoryBytes
+        URLCache.shared.diskCapacity = diskBytes
+    }
 
     static var recommendFeedMode: RecommendFeedMode {
         let raw = UserDefaults.standard.string(forKey: recommendFeedModeKey) ?? RecommendFeedMode.web.rawValue

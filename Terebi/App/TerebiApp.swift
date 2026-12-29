@@ -25,7 +25,7 @@ struct TerebiApp: App {
     init() {
         URLCache.shared = URLCache(
             memoryCapacity: 64 * 1024 * 1024,
-            diskCapacity: 512 * 1024 * 1024
+            diskCapacity: PlayerSettings.cacheLimitMB * 1024 * 1024
         )
     }
 

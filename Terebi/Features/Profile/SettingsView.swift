@@ -4,13 +4,21 @@ struct SettingsView: View {
     var hidesTabBar: Bool = true
     @AppStorage(PlayerSettings.recommendFeedModeKey) private var recommendFeedModeRaw = RecommendFeedMode.web.rawValue
     @AppStorage(PlayerSettings.qnKey) private var preferredQn = 0
+    @AppStorage(PlayerSettings.cdnServiceKey) private var cdnServiceRaw = VideoCDNService.baseUrl.rawValue
+    @AppStorage(PlayerSettings.preferHTTPSKey) private var preferHTTPS = true
     @AppStorage(PlayerSettings.danmakuEnabledKey) private var danmakuEnabled = true
+    @AppStorage(PlayerSettings.incognitoModeKey) private var isIncognitoMode = false
     @State private var danmakuStore = DanmakuSettingsStore.shared
     @State private var themeStore = ThemeStore.shared
     @State private var cacheDescription = "计算中…"
 
     private var feedModeTitle: String {
         RecommendFeedMode.resolved(recommendFeedModeRaw).title
+    }
+
+    private var networkSummary: String {
+        let cdn = VideoCDNService.resolved(cdnServiceRaw).shortTitle
+        return preferHTTPS ? "\(cdn) · HTTPS" : "\(cdn) · HTTP"
     }
 
     private var danmakuSummary: String {
@@ -30,13 +38,24 @@ struct SettingsView: View {
         Form {
             Section {
                 NavigationLink {
+                    ThemeSettingsView(hidesTabBar: hidesTabBar)
+                } label: {
+                    SettingsEntryRow(
+                        title: "外观",
+                        summary: themeStore.selected.title,
+                        systemImage: "paintpalette.fill",
+                        tint: themeStore.color
+                    )
+                }
+
+                NavigationLink {
                     PlaybackSettingsView(hidesTabBar: hidesTabBar)
                 } label: {
                     SettingsEntryRow(
-                        title: "播放设置",
+                        title: "播放",
                         summary: PreferredQualityOption.option(for: preferredQn).shortTitle,
                         systemImage: "play.fill",
-                        tint: themeStore.color
+                        tint: .orange
                     )
                 }
 
@@ -44,7 +63,7 @@ struct SettingsView: View {
                     DanmakuSettingsPage(hidesTabBar: hidesTabBar)
                 } label: {
                     SettingsEntryRow(
-                        title: "弹幕设置",
+                        title: "弹幕",
                         summary: danmakuSummary,
                         systemImage: "captions.bubble.fill",
                         tint: .blue
@@ -57,10 +76,23 @@ struct SettingsView: View {
                     GeneralSettingsView(hidesTabBar: hidesTabBar)
                 } label: {
                     SettingsEntryRow(
-                        title: "首页与通用",
-                        summary: "\(themeStore.selected.title) · \(feedModeTitle)",
+                        title: "首页与过滤",
+                        summary: isIncognitoMode ? "无痕 · \(feedModeTitle)" : feedModeTitle,
                         systemImage: "rectangle.grid.2x2.fill",
-                        tint: .orange
+                        tint: .green
+                    )
+                }
+            }
+
+            Section {
+                NavigationLink {
+                    NetworkSettingsView(hidesTabBar: hidesTabBar)
+                } label: {
+                    SettingsEntryRow(
+                        title: "网络与线路",
+                        summary: networkSummary,
+                        systemImage: "network",
+                        tint: .teal
                     )
                 }
 
@@ -127,6 +159,81 @@ private struct SettingsEntryRow: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
+    }
+}
+
+private struct ThemeSettingsView: View {
+    let hidesTabBar: Bool
+    @State private var themeStore = ThemeStore.shared
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(AppTheme.allCases) { theme in
+                    Button {
+                        themeStore.selected = theme
+                    } label: {
+                        HStack(spacing: 12) {
+                            Circle()
+                                .fill(theme.color)
+                                .frame(width: 22, height: 22)
+                                .overlay {
+                                    Circle()
+                                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                                }
+                            Text(theme.title)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if themeStore.selected == theme {
+                                Image(systemName: "checkmark")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(theme.color)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            } header: {
+                Text("主题色")
+            } footer: {
+                Text("切换后立即生效，覆盖按钮、标签、高亮和播放器等界面强调色。")
+            }
+        }
+        .navigationTitle("外观")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(hidesTabBar ? .hidden : .automatic, for: .tabBar)
+        .sensoryFeedback(.selection, trigger: themeStore.selected)
+    }
+}
+
+private struct NetworkSettingsView: View {
+    let hidesTabBar: Bool
+    @AppStorage(PlayerSettings.cdnServiceKey) private var cdnServiceRaw = VideoCDNService.baseUrl.rawValue
+    @AppStorage(PlayerSettings.preferHTTPSKey) private var preferHTTPS = true
+
+    var body: some View {
+        Form {
+            Section {
+                NavigationLink {
+                    CDNServicePickerView(
+                        selectedRaw: $cdnServiceRaw,
+                        hidesTabBar: hidesTabBar
+                    )
+                } label: {
+                    LabeledContent("CDN 线路", value: VideoCDNService.resolved(cdnServiceRaw).shortTitle)
+                }
+
+                Toggle("默认启用 HTTPS", isOn: $preferHTTPS)
+            } header: {
+                Text("视频流线路")
+            } footer: {
+                Text("切换 CDN 线路或 HTTPS 设置会在下次播放或切换清晰度时生效，优先使用所选线路并在失败时自动回退。")
+            }
+        }
+        .navigationTitle("网络与线路")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(hidesTabBar ? .hidden : .automatic, for: .tabBar)
     }
 }
 
@@ -199,6 +306,181 @@ private struct PlaybackSettingsView: View {
         .navigationTitle("播放设置")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(hidesTabBar ? .hidden : .automatic, for: .tabBar)
+    }
+}
+
+private enum CDNProbeResult: Equatable {
+    case testing
+    case latency(Int)
+    case failed
+}
+
+private struct CDNServicePickerView: View {
+    @Binding var selectedRaw: String
+    let hidesTabBar: Bool
+    @AppStorage(PlayerSettings.customCDNHostKey) private var customCDNHost = ""
+    @AppStorage(PlayerSettings.preferHTTPSKey) private var preferHTTPS = true
+    @State private var probeResults: [VideoCDNService: CDNProbeResult] = [:]
+    @State private var isProbing = false
+    @State private var probeTask: Task<Void, Never>?
+    @Environment(\.dismiss) private var dismiss
+
+    private var selected: VideoCDNService {
+        VideoCDNService.resolved(selectedRaw)
+    }
+
+    private var fastestService: VideoCDNService? {
+        probeResults.compactMap { service, result -> (VideoCDNService, Int)? in
+            guard case .latency(let ms) = result else { return nil }
+            return (service, ms)
+        }
+        .min { $0.1 < $1.1 }?
+        .0
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(VideoCDNService.allCases) { service in
+                    Button {
+                        selectedRaw = service.rawValue
+                        if service != .custom {
+                            dismiss()
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(service.title)
+                                        .foregroundStyle(.primary)
+                                    if fastestService == service {
+                                        Text("最快")
+                                            .font(.caption2.weight(.medium))
+                                            .foregroundStyle(.green)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(Color.green.opacity(0.14), in: Capsule())
+                                    }
+                                }
+                                if let host = service.targetHost(customHost: customCDNHost) {
+                                    Text(host)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            probeBadge(for: service)
+                            if selected == service {
+                                Image(systemName: "checkmark")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Color.biliPink)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            } header: {
+                Text("选择播放线路")
+            } footer: {
+                Text("仅对 /upgcxcode/ 点播流替换镜像域名；若所选线路失败，会自动回退到原始地址和备用地址。测速基于 HEAD 响应延迟，仅供参考。")
+            }
+
+            if selected == .custom {
+                Section {
+                    TextField("例如：upos-sz-mirrorcos.bilivideo.com", text: $customCDNHost)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                } header: {
+                    Text("自定义镜像域名")
+                } footer: {
+                    if !customCDNHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                       VideoCDNService.normalizedHost(customCDNHost) == nil {
+                        Text("请输入合法的域名（不要包含路径、查询参数或空格）。")
+                            .foregroundStyle(.red)
+                    } else {
+                        Text("仅填写域名即可；留空或无效时保持原始线路。")
+                    }
+                }
+            }
+        }
+        .navigationTitle("CDN 线路")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(hidesTabBar ? .hidden : .automatic, for: .tabBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    startProbe()
+                } label: {
+                    if isProbing {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Text("测速")
+                    }
+                }
+                .disabled(isProbing)
+            }
+        }
+        .onDisappear {
+            probeTask?.cancel()
+        }
+        .sensoryFeedback(.selection, trigger: selectedRaw)
+    }
+
+    @ViewBuilder
+    private func probeBadge(for service: VideoCDNService) -> some View {
+        switch probeResults[service] {
+        case .testing:
+            ProgressView()
+                .controlSize(.mini)
+        case .latency(let ms):
+            Text("\(ms) ms")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(ms < 120 ? Color.green : (ms < 300 ? Color.orange : Color.red))
+        case .failed:
+            Text("超时")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private func startProbe() {
+        probeTask?.cancel()
+        let useHTTPS = preferHTTPS
+        let targets: [(VideoCDNService, String)] = VideoCDNService.allCases.compactMap { service in
+            guard let host = service.targetHost(customHost: customCDNHost) else { return nil }
+            return (service, host)
+        }
+        guard !targets.isEmpty else { return }
+        isProbing = true
+        for (service, _) in targets {
+            probeResults[service] = .testing
+        }
+        probeTask = Task {
+            await withTaskGroup(of: (VideoCDNService, Int?).self) { group in
+                for (service, host) in targets {
+                    group.addTask {
+                        let ms = await VideoCDNService.probeLatency(host: host, preferHTTPS: useHTTPS)
+                        return (service, ms)
+                    }
+                }
+                for await (service, ms) in group {
+                    if Task.isCancelled { break }
+                    if let ms {
+                        probeResults[service] = .latency(ms)
+                    } else {
+                        probeResults[service] = .failed
+                    }
+                }
+            }
+            if !Task.isCancelled {
+                isProbing = false
+            }
+        }
     }
 }
 
@@ -434,42 +716,9 @@ private struct GeneralSettingsView: View {
     @AppStorage(PlayerSettings.recommendFeedModeKey) private var recommendFeedModeRaw = RecommendFeedMode.web.rawValue
     @AppStorage(PlayerSettings.incognitoModeKey) private var isIncognitoMode = false
     @AppStorage(PlayerSettings.filterCommerceDynamicsKey) private var filterCommerceDynamics = false
-    @State private var themeStore = ThemeStore.shared
 
     var body: some View {
         Form {
-            Section {
-                ForEach(AppTheme.allCases) { theme in
-                    Button {
-                        themeStore.selected = theme
-                    } label: {
-                        HStack(spacing: 12) {
-                            Circle()
-                                .fill(theme.color)
-                                .frame(width: 22, height: 22)
-                                .overlay {
-                                    Circle()
-                                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-                                }
-                            Text(theme.title)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            if themeStore.selected == theme {
-                                Image(systemName: "checkmark")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(theme.color)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            } header: {
-                Text("主题色")
-            } footer: {
-                Text("切换后立即生效，覆盖按钮、标签、高亮和播放器等界面强调色。")
-            }
-
             Section {
                 ForEach(RecommendFeedMode.appAvailable ? RecommendFeedMode.allCases : [.web]) { mode in
                     Button {
@@ -513,16 +762,16 @@ private struct GeneralSettingsView: View {
                 Text("无痕模式下不会写入本地观看历史、向 B 站账号上报观看进度或向第三方服务 bsbsb.top 发送 BV 号查询跳过片段。")
             }
         }
-        .navigationTitle("首页与通用")
+        .navigationTitle("首页与过滤")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(hidesTabBar ? .hidden : .automatic, for: .tabBar)
         .sensoryFeedback(.selection, trigger: recommendFeedModeRaw)
-        .sensoryFeedback(.selection, trigger: themeStore.selected)
     }
 }
 
 private struct StorageSettingsView: View {
     let hidesTabBar: Bool
+    @AppStorage(PlayerSettings.cacheLimitMBKey) private var cacheLimitMB = PlayerSettings.defaultCacheLimitMB
     @State private var cacheDescription = "计算中…"
     @State private var isClearing = false
     @State private var showClearConfirm = false
@@ -532,8 +781,13 @@ private struct StorageSettingsView: View {
         Form {
             Section {
                 LabeledContent("网络与图片缓存", value: cacheDescription)
+                Picker("磁盘缓存上限", selection: $cacheLimitMB) {
+                    ForEach(PlayerSettings.cacheLimitOptionsMB, id: \.self) { mb in
+                        Text(mb >= 1024 ? "\(mb / 1024) GB" : "\(mb) MB").tag(mb)
+                    }
+                }
             } footer: {
-                Text("包含已缓存的网络响应与图片磁盘/内存缓存；清理时将一并释放解码图片和进度条缩略图内存缓存。")
+                Text("包含已缓存的网络响应与图片磁盘/内存缓存；调小上限后系统会按需回收旧缓存，清理时将一并释放解码图片和进度条缩略图内存缓存。")
             }
 
             Section {
@@ -554,6 +808,10 @@ private struct StorageSettingsView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("将清空本地网络缓存、封面图与缩略图缓存，不影响离线缓存的视频、账号登录和观看记录。")
+        }
+        .onChange(of: cacheLimitMB) { _, newValue in
+            PlayerSettings.applyURLCacheLimit(limitMB: newValue)
+            updateCacheDescription()
         }
         .onAppear {
             updateCacheDescription()

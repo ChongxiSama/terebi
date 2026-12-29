@@ -218,9 +218,9 @@ struct ShortVideoFeedView: View {
         try Task.checkCancellation()
 
         if let dash = play.dash,
-           let stream = dash.video.first(where: { $0.codecid == 7 }) ?? dash.video.first,
-           let vURL = PlaybackBuilder.mediaURL(stream.baseURL) {
-            let vCands = ([vURL] + (stream.backupURL ?? []).compactMap(PlaybackBuilder.mediaURL))
+           let stream = dash.video.first(where: { $0.codecid == 7 }) ?? dash.video.first {
+            let vCands = PlaybackBuilder.candidates(base: stream.baseURL, backup: stream.backupURL)
+            guard !vCands.isEmpty else { throw PlaybackError.noStream }
             try await engine.load(
                 videoCandidates: vCands,
                 audioTracks: try dash.audioTracks(),
@@ -232,9 +232,11 @@ struct ShortVideoFeedView: View {
                 height: stream.height,
                 startAt: nil
             )
-        } else if let raw = play.durl?.first?.url, let url = PlaybackBuilder.mediaURL(raw) {
+        } else if let raw = play.durl?.first?.url {
+            let candidates = PlaybackBuilder.candidates(base: raw, backup: play.durl?.first?.backupURL)
+            guard !candidates.isEmpty else { throw PlaybackError.noStream }
             try await engine.load(
-                videoCandidates: [url] + (play.durl?.first?.backupURL ?? []).compactMap(PlaybackBuilder.mediaURL),
+                videoCandidates: candidates,
                 audioTracks: [],
                 videoBandwidth: 1_500_000,
                 videoCodecs: nil,
