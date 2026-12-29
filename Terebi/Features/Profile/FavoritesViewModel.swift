@@ -107,14 +107,28 @@ final class FavoritesViewModel {
         }
     }
 
-    func rename(folder: FavoriteFolder, title: String) async {
+    func editFolder(
+        folder: FavoriteFolder,
+        title: String,
+        intro: String?,
+        isPrivate: Bool
+    ) async -> String? {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
+        guard !name.isEmpty else {
+            return "收藏夹名称不能为空"
+        }
         do {
-            try await BiliAPI.renameFavoriteFolder(id: folder.id, title: name, isPrivate: folder.isPrivate)
+            try await BiliAPI.editFavoriteFolder(
+                mediaID: folder.id,
+                title: name,
+                intro: intro,
+                cover: nil,
+                isPrivate: isPrivate
+            )
             await reload(silently: true)
+            return nil
         } catch {
-            errorMessage = error.localizedDescription
+            return error.localizedDescription
         }
     }
 

@@ -7,10 +7,9 @@ struct FavoritesView: View {
     @State private var viewModel: FavoritesViewModel
     @State private var tab: FavTab = .created
     @State private var showCreate = false
-    @State private var showRename = false
     @State private var showDelete = false
     @State private var draftTitle = ""
-    @State private var renameTarget: FavoriteFolder?
+    @State private var editTarget: FavoriteFolder?
     @State private var deleteTarget: FavoriteFolder?
     @State private var presentedError: String?
 
@@ -35,7 +34,7 @@ struct FavoritesView: View {
                     viewModel: viewModel,
                     isRegular: isRegular,
                     onRequestCreate: beginCreate,
-                    onRequestRename: beginRename,
+                    onRequestEdit: beginEdit,
                     onRequestDelete: beginDelete
                 )
             } else {
@@ -101,17 +100,17 @@ struct FavoritesView: View {
             }
             Button("取消", role: .cancel) {}
         }
-        .alert("重命名", isPresented: $showRename) {
-            TextField("收藏夹名称", text: $draftTitle)
-            Button("保存") {
-                if let target = renameTarget {
-                    let title = draftTitle
-                    renameTarget = nil
-                    Task { await viewModel.rename(folder: target, title: title) }
-                }
-            }
-            Button("取消", role: .cancel) {
-                renameTarget = nil
+        .sheet(item: $editTarget) { target in
+            FavoriteFolderEditSheet(
+                initialTitle: target.title,
+                initialIsPrivate: target.isPrivate
+            ) { title, intro, isPrivate in
+                await viewModel.editFolder(
+                    folder: target,
+                    title: title,
+                    intro: intro,
+                    isPrivate: isPrivate
+                )
             }
         }
         .alert("删除收藏夹", isPresented: $showDelete) {
@@ -135,10 +134,8 @@ struct FavoritesView: View {
         showCreate = true
     }
 
-    private func beginRename(_ folder: FavoriteFolder) {
-        draftTitle = folder.title
-        renameTarget = folder
-        showRename = true
+    private func beginEdit(_ folder: FavoriteFolder) {
+        editTarget = folder
     }
 
     private func beginDelete(_ folder: FavoriteFolder) {
@@ -151,7 +148,7 @@ private struct CreatedFoldersList: View {
     let viewModel: FavoritesViewModel
     let isRegular: Bool
     let onRequestCreate: () -> Void
-    let onRequestRename: (FavoriteFolder) -> Void
+    let onRequestEdit: (FavoriteFolder) -> Void
     let onRequestDelete: (FavoriteFolder) -> Void
 
     var body: some View {
@@ -188,9 +185,9 @@ private struct CreatedFoldersList: View {
                         .buttonStyle(.plain)
                         .contextMenu {
                             Button {
-                                onRequestRename(folder)
+                                onRequestEdit(folder)
                             } label: {
-                                Label("重命名", systemImage: "pencil")
+                                Label("编辑收藏夹", systemImage: "pencil")
                             }
                             Button(role: .destructive) {
                                 onRequestDelete(folder)
@@ -213,9 +210,9 @@ private struct CreatedFoldersList: View {
                 }
                 .contextMenu {
                     Button {
-                        onRequestRename(folder)
+                        onRequestEdit(folder)
                     } label: {
-                        Label("重命名", systemImage: "pencil")
+                        Label("编辑收藏夹", systemImage: "pencil")
                     }
                     Button(role: .destructive) {
                         onRequestDelete(folder)
@@ -288,6 +285,119 @@ private struct CollectedFoldersList: View {
                 }
             }
             .refreshable { await viewModel.reloadCollected() }
+        }
+    }
+}
+
+private struct FavoriteFolderEditSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let onSave: (String, String?, Bool) async -> String?
+
+    @State private var draftTitle: String
+    @State private var draftIntro = ""
+    @State private var draftIsPrivate: Bool
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    init(
+        initialTitle: String,
+        initialIsPrivate: Bool,
+        onSave: @escaping (String, String?, Bool) async -> String?
+    ) {
+        _draftTitle = State(initialValue: initialTitle)
+        _draftIsPrivate = State(initialValue: initialIsPrivate)
+        self.onSave = onSave
+    }
+
+    private var trimmedTitle: String {
+        draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("收藏夹名称", text: $draftTitle)
+                        .disabled(isSaving)
+                } header: {
+                    Text("标题")
+                } footer: {
+                    if trimmedTitle.isEmpty {
+                        Text("收藏夹名称不能为空")
+                            .foregroundStyle(.red)
+                    }
+                }
+
+                Section {
+                    TextField("收藏夹简介（可选）", text: $draftIntro, axis: .vertical)
+                        .lineLimit(3...6)
+                        .disabled(isSaving)
+                } header: {
+                    Text("简介")
+                } footer: {
+                    Text("留空将保持原有简介不变")
+                }
+
+                Section {
+                    Toggle("仅自己可见", isOn: $draftIsPrivate)
+                        .disabled(isSaving)
+                }
+
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle("编辑收藏夹")
+            .navigationBarTitleDisplayMode(.inline)
+            .interactiveDismissDisabled(isSaving)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") {
+                        dismiss()
+                    }
+                    .disabled(isSaving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        save()
+                    } label: {
+                        if isSaving {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Text("保存")
+                                .fontWeight(.semibold)
+                        }
+                    }
+                    .disabled(trimmedTitle.isEmpty || isSaving)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func save() {
+        let title = trimmedTitle
+        guard !title.isEmpty, !isSaving else {
+            errorMessage = "收藏夹名称不能为空"
+            return
+        }
+        let trimmedIntro = draftIntro.trimmingCharacters(in: .whitespacesAndNewlines)
+        let intro = trimmedIntro.isEmpty ? nil : trimmedIntro
+        let isPrivate = draftIsPrivate
+        isSaving = true
+        errorMessage = nil
+        Task {
+            let error = await onSave(title, intro, isPrivate)
+            if let error {
+                errorMessage = error
+                isSaving = false
+            } else {
+                dismiss()
+            }
         }
     }
 }
